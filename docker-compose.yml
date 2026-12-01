@@ -1,0 +1,14 @@
+services:
+  kaihi:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - kaihi_data:/app/data
+    environment:
+      - NODE_ENV=production
+      - KAIHI_DATA_DIR=/app/data
+    restart: unless-stopped
+
+volumes:
+  kaihi_data:

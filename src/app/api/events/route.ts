@@ -1,0 +1,88 @@
+import { NextResponse } from "next/server";
+import {
+  createOrganizerToken,
+  getCookieName,
+  hashPin,
+  isHttpsRequest,
+  isValidPin,
+} from "@/lib/auth";
+import { createEvent, getEventDTO } from "@/lib/db";
+import type { CurrencyCode } from "@/lib/types";
+
+const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const title = String(body.title ?? "").trim().slice(0, 120);
+    const eventDate = String(body.eventDate ?? "").trim().slice(0, 40);
+    const currencyRaw = String(body.currency ?? "JPY").toUpperCase() as CurrencyCode;
+    const currency: CurrencyCode = VALID_CURRENCIES.has(currencyRaw)
+      ? currencyRaw
+      : "JPY";
+    const defaultAmount = Math.max(0, Math.round(Number(body.defaultAmount) || 0));
+    const bankInfo = String(body.bankInfo ?? "").trim().slice(0, 1000);
+    const paypayInfo = String(body.paypayInfo ?? "").trim().slice(0, 500);
+    const paymentNote = String(body.paymentNote ?? "").trim().slice(0, 1000);
+    const pin = String(body.pin ?? "").trim();
+
+    if (!title) {
+      return NextResponse.json(
+        { error: "TITLE_REQUIRED" },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidPin(pin)) {
+      return NextResponse.json(
+        { error: "INVALID_PIN" },
+        { status: 400 }
+      );
+    }
+
+    const rawMembers = Array.isArray(body.members) ? body.members : [];
+    const members = rawMembers
+      .map((m: { name?: unknown; amount?: unknown }) => ({
+        name: String(m?.name ?? "").trim().slice(0, 60),
+        amount: Math.max(
+          0,
+          Math.round(
+            m?.amount !== undefined && m?.amount !== ""
+              ? Number(m.amount)
+              : defaultAmount
+          ) || 0
+        ),
+      }))
+      .filter((m: { name: string }) => m.name.length > 0);
+
+    const pinHash = hashPin(pin);
+    const slug = await createEvent({
+      title,
+      eventDate,
+      currency,
+      defaultAmount,
+      bankInfo,
+      paypayInfo,
+      paymentNote,
+      pinHash,
+      members,
+    });
+
+    const event = await getEventDTO(slug, true);
+    const response = NextResponse.json({ event }, { status: 201 });
+    const token = createOrganizerToken(slug, pinHash);
+
+    response.cookies.set(getCookieName(slug), token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isHttpsRequest(request),
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
+  } catch (err) {
+    console.error("POST /api/events error:", err);
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+}

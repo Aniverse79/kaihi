@@ -1,0 +1,606 @@
+import type { CurrencyCode, Locale, PaymentMethod, PaymentStatus } from "./types";
+
+export interface Dictionary {
+  appName: string;
+  appTagline: string;
+  // Nav & Common
+  createNew: string;
+  copyLink: string;
+  copied: string;
+  share: string;
+  cancel: string;
+  save: string;
+  close: string;
+  delete: string;
+  edit: string;
+  add: string;
+  loading: string;
+  installApp: string;
+  installAppHintIos: string;
+  // Home / Hero
+  heroBadge: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  step1Title: string;
+  step1Desc: string;
+  step2Title: string;
+  step2Desc: string;
+  step3Title: string;
+  step3Desc: string;
+  recentEvents: string;
+  noRecentEvents: string;
+  organizerBadge: string;
+  // Create Event Form
+  formTitle: string;
+  formSubtitle: string;
+  eventNameLabel: string;
+  eventNamePlaceholder: string;
+  eventDateLabel: string;
+  eventDatePlaceholder: string;
+  defaultFeeLabel: string;
+  currencyLabel: string;
+  membersSectionTitle: string;
+  membersSectionDesc: string;
+  quickAddLabel: string;
+  quickAddPlaceholder: string;
+  quickAddButton: string;
+  memberNamePlaceholder: string;
+  memberAmountPlaceholder: string;
+  addSingleMember: string;
+  memberCountUnit: string;
+  totalExpected: string;
+  customAmountBadge: string;
+  paymentGuideSectionTitle: string;
+  paymentGuideSectionDesc: string;
+  bankInfoLabel: string;
+  bankInfoPlaceholder: string;
+  paypayInfoLabel: string;
+  paypayInfoPlaceholder: string;
+  paymentNoteLabel: string;
+  paymentNotePlaceholder: string;
+  pinSectionTitle: string;
+  pinSectionDesc: string;
+  pinLabel: string;
+  pinPlaceholder: string;
+  createSubmitButton: string;
+  creatingButton: string;
+  // Validation / Errors
+  errTitleRequired: string;
+  errPinInvalid: string;
+  errMembersRequired: string;
+  errWrongPin: string;
+  errTooManyAttempts: string;
+  errNotFound: string;
+  errGeneric: string;
+  // Event Board
+  progressTitle: string;
+  collectedOfTotal: string;
+  confirmedLabel: string;
+  reportedLabel: string;
+  unpaidLabel: string;
+  allLabel: string;
+  searchPlaceholder: string;
+  paymentInfoCardTitle: string;
+  bankTransferTitle: string;
+  paypayTitle: string;
+  noteTitle: string;
+  openLink: string;
+  copy: string;
+  csvDownload: string;
+  refresh: string;
+  // Organizer Mode
+  organizerMode: string;
+  organizerModeActive: string;
+  unlockOrganizer: string;
+  lockOrganizer: string;
+  pinModalTitle: string;
+  pinModalDesc: string;
+  unlockButton: string;
+  // Member Actions (Friend)
+  selfRegisterTitle: string;
+  selfRegisterDesc: string;
+  selfRegisterNameLabel: string;
+  selfRegisterNamePlaceholder: string;
+  selfRegisterStatusLabel: string;
+  selfRegisterSubmit: string;
+  selfRegisterSubmitting: string;
+  selfRegisterSuccess: string;
+  statusChoiceUnpaid: string;
+  statusChoicePaid: string;
+  errNameRequired: string;
+  tapToReportHint: string;
+  reportButton: string;
+  reportedWaitingHint: string;
+  editReport: string;
+  reportModalTitle: string;
+  reportModalDesc: string;
+  paymentMethodLabel: string;
+  commentLabel: string;
+  commentPlaceholder: string;
+  submitReportButton: string;
+  saveStatusButton: string;
+  cancelReportButton: string;
+  alreadyConfirmedNote: string;
+  // Member Actions (Organizer)
+  confirmPaymentButton: string;
+  confirmedCheckBadge: string;
+  markUnpaidButton: string;
+  unconfirmButton: string;
+  directConfirmButton: string;
+  editMemberTitle: string;
+  addMemberModalTitle: string;
+  editEventModalTitle: string;
+  deleteMemberConfirm: string;
+  emptyFilterResult: string;
+  // Status & Methods
+  status: Record<PaymentStatus, string>;
+  methods: Record<PaymentMethod, string>;
+  // Share banner
+  shareBannerTitle: string;
+  shareBannerDesc: string;
+  // Not Found
+  notFoundTitle: string;
+  notFoundDesc: string;
+  backHome: string;
+}
+
+export const DICTIONARIES: Record<Locale, Dictionary> = {
+  ja: {
+    appName: "Kaihi",
+    appTagline: "ログイン不要の会費管理",
+    createNew: "新しく作る",
+    copyLink: "リンクをコピー",
+    copied: "コピーしました",
+    share: "共有",
+    cancel: "キャンセル",
+    save: "保存する",
+    close: "閉じる",
+    delete: "削除",
+    edit: "編集",
+    add: "追加",
+    loading: "読み込み中...",
+    installApp: "ホーム画面に追加",
+    installAppHintIos: "Safariの共有ボタン（□↑）→「ホーム画面に追加」からアプリとして使えます。",
+    heroBadge: "2ステップ確認でスムーズに集金",
+    heroTitle: "イベントの会費回収を、\nもっとシンプルに。",
+    heroSubtitle:
+      "URLを共有するだけ。参加者はログイン不要で支払い報告、幹事は4桁PINで入金確認まで完結できます。",
+    step1Title: "1. 幹事がURL作成",
+    step1Desc: "会費・参加者・振込先/PayPayと幹事用4桁PINを設定",
+    step2Title: "2. 参加者が支払い報告",
+    step2Desc: "ログイン不要で自分の名前をタップして報告＆コメント",
+    step3Title: "3. 幹事が入金確認 ✅",
+    step3Desc: "着金を確認してワンタップで「確認済み」へ",
+    recentEvents: "最近開いたイベント",
+    noRecentEvents: "まだ履歴がありません。下のフォームから作成しましょう。",
+    organizerBadge: "幹事",
+    formTitle: "新しい集金ページを作成",
+    formSubtitle: "必要な項目を入力して、参加者へ共有するURLを発行します。",
+    eventNameLabel: "イベント名",
+    eventNamePlaceholder: "例：忘年会 2026、送別会",
+    eventDateLabel: "開催日（任意）",
+    eventDatePlaceholder: "例：2026/12/18",
+    defaultFeeLabel: "1人あたりの会費",
+    currencyLabel: "通貨",
+    membersSectionTitle: "参加者リスト（任意・後から参加者が自分で登録可能）",
+    membersSectionDesc: "事前に登録しても、空のままURLを共有して参加者自身に名前を登録してもらってもOKです。",
+    quickAddLabel: "まとめて追加（改行またはカンマ区切り）",
+    quickAddPlaceholder: "田中\n佐藤\n鈴木",
+    quickAddButton: "リストに追加",
+    memberNamePlaceholder: "名前",
+    memberAmountPlaceholder: "金額",
+    addSingleMember: "1名追加",
+    memberCountUnit: "名",
+    totalExpected: "合計予定額",
+    customAmountBadge: "個別金額",
+    paymentGuideSectionTitle: "送金先・支払い案内（任意）",
+    paymentGuideSectionDesc: "参加者がコピーしてすぐ送金できるように表示されます。",
+    bankInfoLabel: "銀行口座情報",
+    bankInfoPlaceholder: "例：三菱UFJ銀行 渋谷支店 普通 1234567 タナカ タロウ",
+    paypayInfoLabel: "PayPay ID / 受け取りリンク",
+    paypayInfoPlaceholder: "例：PayPay ID: taro_pay または https://qr.paypay.ne.jp/...",
+    paymentNoteLabel: "補足メモ",
+    paymentNotePlaceholder: "例：振込名義はフルネームでお願いします。当日現金もOKです。",
+    pinSectionTitle: "幹事用 4桁PIN",
+    pinSectionDesc: "入金確認や金額修正を行うためのパスワードです（4桁の数字）。",
+    pinLabel: "4桁の数字",
+    pinPlaceholder: "例：1234",
+    createSubmitButton: "集金URLを作成する",
+    creatingButton: "作成中...",
+    errTitleRequired: "イベント名を入力してください。",
+    errPinInvalid: "幹事用PINは4桁の半角数字で入力してください。",
+    errMembersRequired: "参加者を1名以上追加してください。",
+    errWrongPin: "PINが正しくありません。",
+    errTooManyAttempts: "試行回数が多すぎます。しばらくしてから再度お試しください。",
+    errNotFound: "イベントが見つかりませんでした。",
+    errGeneric: "エラーが発生しました。もう一度お試しください。",
+    progressTitle: "回収状況",
+    collectedOfTotal: "確認済み / 合計",
+    confirmedLabel: "確認済み",
+    reportedLabel: "確認待ち",
+    unpaidLabel: "未払い",
+    allLabel: "すべて",
+    searchPlaceholder: "名前で検索...",
+    paymentInfoCardTitle: "お支払い案内",
+    bankTransferTitle: "銀行振込",
+    paypayTitle: "PayPay",
+    noteTitle: "メモ",
+    openLink: "開く",
+    copy: "コピー",
+    csvDownload: "CSV出力",
+    refresh: "更新",
+    organizerMode: "幹事モード",
+    organizerModeActive: "幹事モード中",
+    unlockOrganizer: "幹事PINを入力",
+    lockOrganizer: "幹事モードを終了",
+    pinModalTitle: "幹事モードの認証",
+    pinModalDesc: "イベント作成時に設定した4桁PINを入力してください。",
+    unlockButton: "認証する",
+    selfRegisterTitle: "自分の名前を登録する",
+    selfRegisterDesc: "名前を入力して「未払い」または「送金完了」を選んで登録してください。",
+    selfRegisterNameLabel: "参加者名",
+    selfRegisterNamePlaceholder: "例：田中 太郎",
+    selfRegisterStatusLabel: "支払い状況",
+    selfRegisterSubmit: "登録する",
+    selfRegisterSubmitting: "登録中...",
+    selfRegisterSuccess: "登録しました！",
+    statusChoiceUnpaid: "未払い",
+    statusChoicePaid: "送金完了",
+    errNameRequired: "名前を入力してください。",
+    tapToReportHint: "リストに名前がある方はタップして「未払い / 送金完了」を変更できます",
+    reportButton: "未払い / 送金完了",
+    reportedWaitingHint: "幹事の確認待ち",
+    editReport: "状況を変更",
+    reportModalTitle: "支払い状況の変更",
+    reportModalDesc: "「未払い」または「送金完了」を選択して保存してください。",
+    paymentMethodLabel: "支払い方法（任意）",
+    commentLabel: "PayPayの表示名（例：ジノ）",
+    commentPlaceholder: "PayPayの表示名をご記入ください",
+    submitReportButton: "支払い報告を送信",
+    saveStatusButton: "状況を保存する",
+    cancelReportButton: "未払いに戻す",
+    alreadyConfirmedNote: "幹事により入金確認が完了しています。",
+    confirmPaymentButton: "確認完了にする ✅",
+    confirmedCheckBadge: "確認完了 ✅",
+    markUnpaidButton: "未払いに戻す",
+    unconfirmButton: "確認待ちに戻す",
+    directConfirmButton: "確認完了 ✅",
+    editMemberTitle: "参加者を編集",
+    addMemberModalTitle: "参加者を追加",
+    editEventModalTitle: "イベント情報を編集",
+    deleteMemberConfirm: "この参加者をリストから削除しますか？",
+    emptyFilterResult: "該当する参加者はいません。",
+    status: {
+      unpaid: "未払い",
+      reported: "送金完了（確認待ち）",
+      confirmed: "確認完了",
+    },
+    methods: {
+      "": "指定なし",
+      paypay: "PayPay",
+      bank: "銀行振込",
+      cash: "現金",
+      other: "その他",
+    },
+    shareBannerTitle: "集金URLを作成しました！",
+    shareBannerDesc: "このリンクをLINEやチャットで参加者に共有してください。",
+    notFoundTitle: "ページが見つかりません",
+    notFoundDesc: "URLが間違っているか、イベントが存在しません。",
+    backHome: "トップへ戻る",
+  },
+  ko: {
+    appName: "Kaihi",
+    appTagline: "로그인 없는 간편 모임 회비 관리",
+    createNew: "새 모임 만들기",
+    copyLink: "링크 복사",
+    copied: "복사됨",
+    share: "공유",
+    cancel: "취소",
+    save: "저장",
+    close: "닫기",
+    delete: "삭제",
+    edit: "수정",
+    add: "추가",
+    loading: "불러오는 중...",
+    installApp: "홈 화면에 추가",
+    installAppHintIos: "Safari 공유 버튼(□↑) → '홈 화면에 추가'를 누르면 앱처럼 사용할 수 있어요.",
+    heroBadge: "2단계 확인 흐름으로 깔끔한 수금",
+    heroTitle: "모임 회비 수금을\n가장 깔끔하게.",
+    heroSubtitle:
+      "링크 하나만 공유하세요. 친구들은 로그인 없이 송금 완료 신고, 총무는 4자리 PIN으로 실제 입금 확인까지 한 번에 끝냅니다.",
+    step1Title: "1. 총무가 링크 생성",
+    step1Desc: "모임명·회비·계좌/PayPay 안내와 총무용 4자리 PIN 설정",
+    step2Title: "2. 친구가 송금 신고",
+    step2Desc: "로그인 없이 본인 이름 눌러 송금 신고 + 코멘트 작성",
+    step3Title: "3. 총무가 최종 확인 ✅",
+    step3Desc: "실제 입금 내역 대조 후 원클릭으로 확인 완료 처리",
+    recentEvents: "최근 방문한 모임",
+    noRecentEvents: "아직 기록이 없습니다. 아래에서 새 모임을 만들어 보세요.",
+    organizerBadge: "총무",
+    formTitle: "새 회비 수금 페이지 만들기",
+    formSubtitle: "모임 정보를 입력하면 바로 공유할 수 있는 전용 URL이 생성됩니다.",
+    eventNameLabel: "모임명",
+    eventNamePlaceholder: "예: 송년회 2026, 동아리 정모",
+    eventDateLabel: "모임 날짜 (선택)",
+    eventDatePlaceholder: "예: 2026-12-18",
+    defaultFeeLabel: "1인당 기본 회비",
+    currencyLabel: "통화",
+    membersSectionTitle: "참여자 명단 (선택 · 링크에서 직접 등록 가능)",
+    membersSectionDesc: "미리 입력해 두거나, 비워 두고 링크를 공유해 참가자들이 직접 이름을 기록하게 할 수 있습니다.",
+    quickAddLabel: "빠른 일괄 추가 (줄바꿈 또는 쉼표 구분)",
+    quickAddPlaceholder: "김민수\n이서연\n박지훈",
+    quickAddButton: "명단에 추가",
+    memberNamePlaceholder: "이름",
+    memberAmountPlaceholder: "금액",
+    addSingleMember: "1명 추가",
+    memberCountUnit: "명",
+    totalExpected: "총 수금 예정액",
+    customAmountBadge: "개별 금액",
+    paymentGuideSectionTitle: "송금 계좌 / PayPay 안내 (선택)",
+    paymentGuideSectionDesc: "친구들이 원클릭 복사해서 바로 송금할 수 있게 표시됩니다.",
+    bankInfoLabel: "은행 계좌 정보",
+    bankInfoPlaceholder: "예: 카카오뱅크 3333-01-1234567 홍길동",
+    paypayInfoLabel: "PayPay ID / 송금 링크",
+    paypayInfoPlaceholder: "예: PayPay ID: gildong 또는 https://qr.paypay.ne.jp/...",
+    paymentNoteLabel: "안내 메모",
+    paymentNotePlaceholder: "예: 입금자명에 본인 이름을 적어주세요. 당일 현금도 가능합니다.",
+    pinSectionTitle: "총무용 4자리 PIN",
+    pinSectionDesc: "최종 입금 확인과 명단/금액 수정을 위한 4자리 숫자 비밀번호입니다.",
+    pinLabel: "4자리 숫자",
+    pinPlaceholder: "예: 1234",
+    createSubmitButton: "수금 URL 생성하기",
+    creatingButton: "생성 중...",
+    errTitleRequired: "모임명을 입력해 주세요.",
+    errPinInvalid: "총무용 PIN은 숫자 4자리로 입력해 주세요.",
+    errMembersRequired: "참여자를 1명 이상 추가해 주세요.",
+    errWrongPin: "PIN 번호가 일치하지 않습니다.",
+    errTooManyAttempts: "시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+    errNotFound: "모임을 찾을 수 없습니다.",
+    errGeneric: "오류가 발생했습니다. 다시 시도해 주세요.",
+    progressTitle: "전체 수금 현황",
+    collectedOfTotal: "수금액 / 총액",
+    confirmedLabel: "완료",
+    reportedLabel: "확인대기",
+    unpaidLabel: "미납",
+    allLabel: "전체",
+    searchPlaceholder: "이름 검색...",
+    paymentInfoCardTitle: "송금 안내",
+    bankTransferTitle: "계좌이체",
+    paypayTitle: "PayPay",
+    noteTitle: "안내",
+    openLink: "열기",
+    copy: "복사",
+    csvDownload: "CSV 다운로드",
+    refresh: "새로고침",
+    organizerMode: "총무 모드",
+    organizerModeActive: "총무 모드 활성화",
+    unlockOrganizer: "총무 PIN 입력",
+    lockOrganizer: "총무 모드 잠그기",
+    pinModalTitle: "총무 인증",
+    pinModalDesc: "모임 생성 시 설정한 4자리 PIN을 입력해 주세요.",
+    unlockButton: "잠금 해제",
+    selfRegisterTitle: "내 이름 직접 등록하기",
+    selfRegisterDesc: "본인 이름을 입력하고 '미납' 또는 '송금 완료'를 선택해 등록하세요.",
+    selfRegisterNameLabel: "참가자 이름",
+    selfRegisterNamePlaceholder: "예: 김민수",
+    selfRegisterStatusLabel: "납부 상태",
+    selfRegisterSubmit: "등록하기",
+    selfRegisterSubmitting: "등록 중...",
+    selfRegisterSuccess: "등록되었습니다!",
+    statusChoiceUnpaid: "미납",
+    statusChoicePaid: "송금 완료",
+    errNameRequired: "이름을 입력해 주세요.",
+    tapToReportHint: "이미 등록된 본인 이름을 누르면 '미납 / 송금 완료'를 언제든 변경할 수 있어요",
+    reportButton: "상태 선택",
+    reportedWaitingHint: "총무 확인 대기 중",
+    editReport: "상태 변경",
+    reportModalTitle: "납부 상태 선택",
+    reportModalDesc: "'미납' 또는 '송금 완료'를 선택하고 저장해 주세요.",
+    paymentMethodLabel: "송금 수단 (선택)",
+    commentLabel: "PayPay 표시 이름 (예: 지노)",
+    commentPlaceholder: "PayPay 표시 이름을 입력해 주세요",
+    submitReportButton: "송금 완료 신고하기",
+    saveStatusButton: "상태 저장하기",
+    cancelReportButton: "미납으로 변경",
+    alreadyConfirmedNote: "총무의 최종 송금 확인이 완료되었습니다.",
+    confirmPaymentButton: "확인 완료 처리 ✅",
+    confirmedCheckBadge: "확인 완료 ✅",
+    markUnpaidButton: "미납으로 변경",
+    unconfirmButton: "확인대기로 되돌리기",
+    directConfirmButton: "확인 완료 ✅",
+    editMemberTitle: "참여자 수정",
+    addMemberModalTitle: "참여자 추가",
+    editEventModalTitle: "모임 정보 수정",
+    deleteMemberConfirm: "이 참여자를 명단에서 삭제할까요?",
+    emptyFilterResult: "해당 조건의 참여자가 없습니다.",
+    status: {
+      unpaid: "미납",
+      reported: "송금 완료 (확인대기)",
+      confirmed: "확인 완료",
+    },
+    methods: {
+      "": "선택 안 함",
+      paypay: "PayPay",
+      bank: "계좌이체",
+      cash: "현금",
+      other: "기타",
+    },
+    shareBannerTitle: "수금 페이지가 생성되었습니다!",
+    shareBannerDesc: "아래 링크를 복사해 단톡방이나 친구들에게 공유해 보세요.",
+    notFoundTitle: "모임을 찾을 수 없습니다",
+    notFoundDesc: "링크가 잘못되었거나 존재하지 않는 모임입니다.",
+    backHome: "홈으로 돌아가기",
+  },
+  en: {
+    appName: "Kaihi",
+    appTagline: "Frictionless group fee tracker",
+    createNew: "New Event",
+    copyLink: "Copy Link",
+    copied: "Copied",
+    share: "Share",
+    cancel: "Cancel",
+    save: "Save",
+    close: "Close",
+    delete: "Delete",
+    edit: "Edit",
+    add: "Add",
+    loading: "Loading...",
+    installApp: "Add to Home Screen",
+    installAppHintIos: "Tap Safari's Share button (□↑) → 'Add to Home Screen' to install.",
+    heroBadge: "2-step verification for stress-free collection",
+    heroTitle: "Collect group fees\nwithout the spreadsheet.",
+    heroSubtitle:
+      "Share one link. Friends report payment with zero login, and the organizer confirms actual deposits with a 4-digit PIN.",
+    step1Title: "1. Organizer Creates Link",
+    step1Desc: "Set fees, member list, bank/PayPay info, and a 4-digit PIN",
+    step2Title: "2. Friends Report Payment",
+    step2Desc: "No login needed — tap your name to report & leave a note",
+    step3Title: "3. Organizer Confirms ✅",
+    step3Desc: "Match real deposits and confirm with a single tap",
+    recentEvents: "Recent Events",
+    noRecentEvents: "No recent events yet. Create your first one below.",
+    organizerBadge: "Host",
+    formTitle: "Create Collection Page",
+    formSubtitle: "Fill in the details to generate a shareable link for your group.",
+    eventNameLabel: "Event Name",
+    eventNamePlaceholder: "e.g. Year-End Party 2026",
+    eventDateLabel: "Date (Optional)",
+    eventDatePlaceholder: "e.g. 2026-12-18",
+    defaultFeeLabel: "Fee per Person",
+    currencyLabel: "Currency",
+    membersSectionTitle: "Participants (Optional — Self-Registration Supported)",
+    membersSectionDesc: "Pre-add names or leave blank so friends can register their own names via the link.",
+    quickAddLabel: "Quick Add (newline or comma separated)",
+    quickAddPlaceholder: "Alex\nKenji\nMina",
+    quickAddButton: "Add to List",
+    memberNamePlaceholder: "Name",
+    memberAmountPlaceholder: "Amount",
+    addSingleMember: "Add Row",
+    memberCountUnit: "people",
+    totalExpected: "Total Expected",
+    customAmountBadge: "Custom",
+    paymentGuideSectionTitle: "Payment Instructions (Optional)",
+    paymentGuideSectionDesc: "Shown with one-tap copy buttons so friends can pay easily.",
+    bankInfoLabel: "Bank Account Details",
+    bankInfoPlaceholder: "e.g. MUFG Shibuya Branch, Ordinary 1234567, TARO TANAKA",
+    paypayInfoLabel: "PayPay ID / Link",
+    paypayInfoPlaceholder: "e.g. PayPay ID: taro_pay or https://qr.paypay.ne.jp/...",
+    paymentNoteLabel: "Notes",
+    paymentNotePlaceholder: "e.g. Please include your name in the transfer memo.",
+    pinSectionTitle: "Organizer 4-Digit PIN",
+    pinSectionDesc: "Protects final confirmation and editing actions.",
+    pinLabel: "4-digit number",
+    pinPlaceholder: "e.g. 1234",
+    createSubmitButton: "Create Shareable URL",
+    creatingButton: "Creating...",
+    errTitleRequired: "Please enter an event name.",
+    errPinInvalid: "PIN must be exactly 4 digits.",
+    errMembersRequired: "Please add at least one participant.",
+    errWrongPin: "Incorrect PIN.",
+    errTooManyAttempts: "Too many attempts. Please try again in a few minutes.",
+    errNotFound: "Event not found.",
+    errGeneric: "Something went wrong. Please try again.",
+    progressTitle: "Collection Progress",
+    collectedOfTotal: "Collected / Total",
+    confirmedLabel: "Confirmed",
+    reportedLabel: "Pending",
+    unpaidLabel: "Unpaid",
+    allLabel: "All",
+    searchPlaceholder: "Search name...",
+    paymentInfoCardTitle: "Payment Details",
+    bankTransferTitle: "Bank Transfer",
+    paypayTitle: "PayPay",
+    noteTitle: "Note",
+    openLink: "Open",
+    copy: "Copy",
+    csvDownload: "Export CSV",
+    refresh: "Refresh",
+    organizerMode: "Host Mode",
+    organizerModeActive: "Host Mode Active",
+    unlockOrganizer: "Enter Host PIN",
+    lockOrganizer: "Lock Host Mode",
+    pinModalTitle: "Organizer Unlock",
+    pinModalDesc: "Enter the 4-digit PIN set when this event was created.",
+    unlockButton: "Unlock",
+    selfRegisterTitle: "Register Your Name",
+    selfRegisterDesc: "Enter your name and choose 'Unpaid' or 'Paid' to add yourself.",
+    selfRegisterNameLabel: "Your Name",
+    selfRegisterNamePlaceholder: "e.g. Alex",
+    selfRegisterStatusLabel: "Payment Status",
+    selfRegisterSubmit: "Register",
+    selfRegisterSubmitting: "Saving...",
+    selfRegisterSuccess: "Registered!",
+    statusChoiceUnpaid: "Unpaid",
+    statusChoicePaid: "Paid",
+    errNameRequired: "Please enter your name.",
+    tapToReportHint: "Tap your name below anytime to switch between Unpaid and Paid",
+    reportButton: "Update Status",
+    reportedWaitingHint: "Waiting for host check",
+    editReport: "Update Status",
+    reportModalTitle: "Update Payment Status",
+    reportModalDesc: "Choose Unpaid or Paid and save.",
+    paymentMethodLabel: "Payment Method (Optional)",
+    commentLabel: "PayPay Display Name (e.g. Jino)",
+    commentPlaceholder: "Please enter your PayPay display name",
+    submitReportButton: "Submit Payment Report",
+    saveStatusButton: "Save Status",
+    cancelReportButton: "Set to Unpaid",
+    alreadyConfirmedNote: "Payment has been confirmed by the organizer.",
+    confirmPaymentButton: "Confirm Paid ✅",
+    confirmedCheckBadge: "Confirmed ✅",
+    markUnpaidButton: "Set Unpaid",
+    unconfirmButton: "Back to Pending",
+    directConfirmButton: "Confirm Paid ✅",
+    editMemberTitle: "Edit Participant",
+    addMemberModalTitle: "Add Participant",
+    editEventModalTitle: "Edit Event Details",
+    deleteMemberConfirm: "Remove this participant from the list?",
+    emptyFilterResult: "No participants match this filter.",
+    status: {
+      unpaid: "Unpaid",
+      reported: "Paid (Pending)",
+      confirmed: "Confirmed",
+    },
+    methods: {
+      "": "Not specified",
+      paypay: "PayPay",
+      bank: "Bank Transfer",
+      cash: "Cash",
+      other: "Other",
+    },
+    shareBannerTitle: "Collection link is ready!",
+    shareBannerDesc: "Share this link in your group chat so everyone can report payment.",
+    notFoundTitle: "Event Not Found",
+    notFoundDesc: "The link may be invalid or the event does not exist.",
+    backHome: "Back to Home",
+  },
+};
+
+export function formatMoney(amount: number, currency: CurrencyCode): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  const formatted = safe.toLocaleString("en-US");
+  if (currency === "KRW") return `₩${formatted}`;
+  if (currency === "USD") return `$${formatted}`;
+  return `¥${formatted}`;
+}
+
+export function formatShortDateTime(iso: string | null, locale: Locale): string {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    const loc = locale === "ja" ? "ja-JP" : locale === "ko" ? "ko-KR" : "en-US";
+    return d.toLocaleString(loc, {
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+export function extractFirstUrl(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s]+/i);
+  return match ? match[0] : null;
+}
