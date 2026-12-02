@@ -15,6 +15,7 @@ import {
   ListPlus,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
+import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { formatMoney } from "@/lib/i18n";
 import { saveRecentEvent } from "@/lib/recent";
 import type { CurrencyCode } from "@/lib/types";
@@ -255,12 +256,10 @@ export function CreateEventForm() {
             >
               {t.eventDateLabel}
             </label>
-            <input
+            <LocalizedDatePicker
               id="event-date"
-              type="date"
               value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+              onChange={setEventDate}
             />
           </div>
 

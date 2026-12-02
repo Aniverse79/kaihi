@@ -13,6 +13,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
+import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { formatMoney } from "@/lib/i18n";
 import type {
   CurrencyCode,
@@ -826,11 +827,10 @@ export function EditEventModal({
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               {t.eventDateLabel}
             </label>
-            <input
-              type="date"
+            <LocalizedDatePicker
               value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs focus:border-indigo-500 focus:outline-none"
+              onChange={setEventDate}
+              compact
             />
           </div>
           <div>
