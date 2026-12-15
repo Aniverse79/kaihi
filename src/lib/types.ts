@@ -28,6 +28,7 @@ export type EventSectionKey =
   | "payment"
   | "members"
   | "progress"
+  | "line"
   | "game";
 
 export const DEFAULT_SECTION_ORDER: EventSectionKey[] = [
@@ -35,6 +36,7 @@ export const DEFAULT_SECTION_ORDER: EventSectionKey[] = [
   "payment",
   "members",
   "progress",
+  "line",
   "game",
 ];
 
@@ -81,6 +83,8 @@ export interface EventDTO {
   bankInfo: string;
   paypayInfo: string;
   paymentNote: string;
+  lineUrl: string;
+  lineNote: string;
   createdAt: string;
   updatedAt: string;
   isOrganizer: boolean;

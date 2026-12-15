@@ -792,6 +792,8 @@ export function EditEventModal({
   const [bankInfo, setBankInfo] = useState(event.bankInfo);
   const [paypayInfo, setPaypayInfo] = useState(event.paypayInfo);
   const [paymentNote, setPaymentNote] = useState(event.paymentNote);
+  const [lineUrl, setLineUrl] = useState(event.lineUrl);
+  const [lineNote, setLineNote] = useState(event.lineNote);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -811,6 +813,8 @@ export function EditEventModal({
       setBankInfo(event.bankInfo);
       setPaypayInfo(event.paypayInfo);
       setPaymentNote(event.paymentNote);
+      setLineUrl(event.lineUrl);
+      setLineNote(event.lineNote);
       setError(null);
     }
   }, [open, event]);
@@ -842,6 +846,8 @@ export function EditEventModal({
           bankInfo: bankInfo.trim(),
           paypayInfo: paypayInfo.trim(),
           paymentNote: paymentNote.trim(),
+          lineUrl: lineUrl.trim(),
+          lineNote: lineNote.trim(),
         }),
       });
       const data = await res.json();
@@ -1089,6 +1095,35 @@ export function EditEventModal({
             onChange={(e) => setPaymentNote(e.target.value)}
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           />
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              {t.lineUrlLabel}
+            </label>
+            <input
+              type="text"
+              value={lineUrl}
+              onChange={(e) => setLineUrl(e.target.value)}
+              placeholder={t.lineUrlPlaceholder}
+              maxLength={500}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#06C755] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              {t.lineNoteLabel}
+            </label>
+            <input
+              type="text"
+              value={lineNote}
+              onChange={(e) => setLineNote(e.target.value)}
+              placeholder={t.lineNotePlaceholder}
+              maxLength={300}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#06C755] focus:outline-none"
+            />
+          </div>
         </div>
 
         {error && (

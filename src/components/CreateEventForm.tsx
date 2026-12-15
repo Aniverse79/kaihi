@@ -58,6 +58,8 @@ export function CreateEventForm() {
   const [bankInfo, setBankInfo] = useState("");
   const [paypayInfo, setPaypayInfo] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
+  const [lineUrl, setLineUrl] = useState("");
+  const [lineNote, setLineNote] = useState("");
 
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -192,6 +194,8 @@ export function CreateEventForm() {
           bankInfo: bankInfo.trim(),
           paypayInfo: paypayInfo.trim(),
           paymentNote: paymentNote.trim(),
+          lineUrl: lineUrl.trim(),
+          lineNote: lineNote.trim(),
           pin,
           members: finalMembers.map((m) => ({
             name: m.name.trim(),
@@ -661,6 +665,43 @@ export function CreateEventForm() {
             placeholder={t.paymentNotePlaceholder}
             className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
           />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="line-url"
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+            >
+              {t.lineUrlLabel}
+            </label>
+            <input
+              id="line-url"
+              type="text"
+              value={lineUrl}
+              onChange={(e) => setLineUrl(e.target.value)}
+              placeholder={t.lineUrlPlaceholder}
+              maxLength={500}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#06C755] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#06C755]/10"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="line-note"
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+            >
+              {t.lineNoteLabel}
+            </label>
+            <input
+              id="line-note"
+              type="text"
+              value={lineNote}
+              onChange={(e) => setLineNote(e.target.value)}
+              placeholder={t.lineNotePlaceholder}
+              maxLength={300}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#06C755] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#06C755]/10"
+            />
+          </div>
         </div>
       </div>
 

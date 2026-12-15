@@ -112,6 +112,8 @@ async function getPgPool(): Promise<Pool> {
           bank_info TEXT NOT NULL DEFAULT '',
           paypay_info TEXT NOT NULL DEFAULT '',
           payment_note TEXT NOT NULL DEFAULT '',
+          line_url TEXT NOT NULL DEFAULT '',
+          line_note TEXT NOT NULL DEFAULT '',
           pin_hash TEXT NOT NULL,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
@@ -125,6 +127,8 @@ async function getPgPool(): Promise<Pool> {
         ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_icon TEXT NOT NULL DEFAULT 'none';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS hide_amounts INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE events ADD COLUMN IF NOT EXISTS section_order TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS line_url TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS line_note TEXT NOT NULL DEFAULT '';
 
         CREATE TABLE IF NOT EXISTS members (
           id SERIAL PRIMARY KEY,
@@ -193,6 +197,8 @@ async function getSqliteDb(): Promise<SqliteDb> {
       bank_info TEXT NOT NULL DEFAULT '',
       paypay_info TEXT NOT NULL DEFAULT '',
       payment_note TEXT NOT NULL DEFAULT '',
+      line_url TEXT NOT NULL DEFAULT '',
+      line_note TEXT NOT NULL DEFAULT '',
       pin_hash TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -244,6 +250,12 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("section_order")) {
     db.exec("ALTER TABLE events ADD COLUMN section_order TEXT NOT NULL DEFAULT ''");
   }
+  if (!colNames.has("line_url")) {
+    db.exec("ALTER TABLE events ADD COLUMN line_url TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has("line_note")) {
+    db.exec("ALTER TABLE events ADD COLUMN line_note TEXT NOT NULL DEFAULT ''");
+  }
 
   global.__kaihiSqlite = db;
   return db;
@@ -277,6 +289,8 @@ export interface RawEventRow {
   bank_info: string;
   paypay_info: string;
   payment_note: string;
+  line_url: string;
+  line_note: string;
   pin_hash: string;
   created_at: string;
   updated_at: string;
@@ -411,6 +425,8 @@ export async function getEventDTO(
     bankInfo: raw.bank_info,
     paypayInfo: raw.paypay_info,
     paymentNote: raw.payment_note,
+    lineUrl: raw.line_url || "",
+    lineNote: raw.line_note || "",
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     isOrganizer,
@@ -435,6 +451,8 @@ export interface CreateEventInput {
   bankInfo: string;
   paypayInfo: string;
   paymentNote: string;
+  lineUrl: string;
+  lineNote: string;
   pinHash: string;
   members: Array<{ name: string; amount: number }>;
 }
@@ -459,8 +477,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           id, title, event_date, event_time, location, location_url, description,
           theme, cover_icon, hide_amounts, section_order,
           currency, default_amount, bank_info, paypay_info, payment_note,
-          pin_hash, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+          line_url, line_note, pin_hash, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
         [
           slug,
           input.title,
@@ -478,6 +496,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           input.bankInfo,
           input.paypayInfo,
           input.paymentNote,
+          input.lineUrl,
+          input.lineNote,
           input.pinHash,
           now,
           now,
@@ -513,8 +533,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
         id, title, event_date, event_time, location, location_url, description,
         theme, cover_icon, hide_amounts, section_order,
         currency, default_amount, bank_info, paypay_info, payment_note,
-        pin_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        line_url, line_note, pin_hash, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
@@ -532,6 +552,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       input.bankInfo,
       input.paypayInfo,
       input.paymentNote,
+      input.lineUrl,
+      input.lineNote,
       input.pinHash,
       now,
       now
@@ -574,6 +596,8 @@ export async function updateEventDetails(
     bankInfo?: string;
     paypayInfo?: string;
     paymentNote?: string;
+    lineUrl?: string;
+    lineNote?: string;
   }
 ): Promise<void> {
   const existing = await getRawEventById(eventId);
@@ -603,6 +627,8 @@ export async function updateEventDetails(
   const nextBank = updates.bankInfo ?? existing.bank_info;
   const nextPaypay = updates.paypayInfo ?? existing.paypay_info;
   const nextNote = updates.paymentNote ?? existing.payment_note;
+  const nextLineUrl = updates.lineUrl ?? (existing.line_url || "");
+  const nextLineNote = updates.lineNote ?? (existing.line_note || "");
 
   if (getPostgresUrl()) {
     const pool = await getPgPool();
@@ -612,8 +638,8 @@ export async function updateEventDetails(
            location_url = $5, description = $6, theme = $7, cover_icon = $8,
            hide_amounts = $9, section_order = $10, currency = $11,
            default_amount = $12, bank_info = $13, paypay_info = $14,
-           payment_note = $15, updated_at = $16
-       WHERE id = $17`,
+           payment_note = $15, line_url = $16, line_note = $17, updated_at = $18
+       WHERE id = $19`,
       [
         nextTitle,
         nextDate,
@@ -630,6 +656,8 @@ export async function updateEventDetails(
         nextBank,
         nextPaypay,
         nextNote,
+        nextLineUrl,
+        nextLineNote,
         now,
         eventId,
       ]
@@ -644,7 +672,7 @@ export async function updateEventDetails(
          location_url = ?, description = ?, theme = ?, cover_icon = ?,
          hide_amounts = ?, section_order = ?, currency = ?,
          default_amount = ?, bank_info = ?, paypay_info = ?,
-         payment_note = ?, updated_at = ?
+         payment_note = ?, line_url = ?, line_note = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     nextTitle,
@@ -662,6 +690,8 @@ export async function updateEventDetails(
     nextBank,
     nextPaypay,
     nextNote,
+    nextLineUrl,
+    nextLineNote,
     now,
     eventId
   );

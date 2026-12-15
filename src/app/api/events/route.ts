@@ -51,6 +51,8 @@ export async function POST(request: Request) {
     const bankInfo = String(body.bankInfo ?? "").trim().slice(0, 1000);
     const paypayInfo = String(body.paypayInfo ?? "").trim().slice(0, 500);
     const paymentNote = String(body.paymentNote ?? "").trim().slice(0, 1000);
+    const lineUrl = String(body.lineUrl ?? "").trim().slice(0, 500);
+    const lineNote = String(body.lineNote ?? "").trim().slice(0, 300);
     const pin = String(body.pin ?? "").trim();
 
     if (!title) {
@@ -99,6 +101,8 @@ export async function POST(request: Request) {
       bankInfo,
       paypayInfo,
       paymentNote,
+      lineUrl,
+      lineNote,
       pinHash,
       members,
     });

@@ -116,6 +116,12 @@ export async function PATCH(
     if (body.paymentNote !== undefined) {
       updates.paymentNote = String(body.paymentNote).trim().slice(0, 1000);
     }
+    if (body.lineUrl !== undefined) {
+      updates.lineUrl = String(body.lineUrl).trim().slice(0, 500);
+    }
+    if (body.lineNote !== undefined) {
+      updates.lineNote = String(body.lineNote).trim().slice(0, 300);
+    }
 
     await updateEventDetails(id, updates);
     const event = await getEventDTO(id, true);

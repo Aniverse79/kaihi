@@ -90,6 +90,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const [selfError, setSelfError] = useState<string | null>(null);
   const [selfNotice, setSelfNotice] = useState<string | null>(null);
 
+  // Quick organizer LINE form state
+  const [draftLineUrl, setDraftLineUrl] = useState(initialEvent.lineUrl || "");
+  const [draftLineNote, setDraftLineNote] = useState(initialEvent.lineNote || "");
+  const [lineSavedNotice, setLineSavedNotice] = useState(false);
+
   // Modals
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [reportingMember, setReportingMember] = useState<MemberDTO | null>(null);
@@ -220,6 +225,23 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     patchEventOption({ sectionOrder: nextOrder }, { sectionOrder: nextOrder });
   };
 
+  useEffect(() => {
+    setDraftLineUrl(event.lineUrl || "");
+    setDraftLineNote(event.lineNote || "");
+  }, [event.lineUrl, event.lineNote]);
+
+  const handleSaveLine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextUrl = draftLineUrl.trim();
+    const nextNote = draftLineNote.trim();
+    await patchEventOption(
+      { lineUrl: nextUrl, lineNote: nextNote },
+      { lineUrl: nextUrl, lineNote: nextNote }
+    );
+    setLineSavedNotice(true);
+    window.setTimeout(() => setLineSavedNotice(false), 2000);
+  };
+
   const handleQuickConfirm = async (member: MemberDTO) => {
     setBusyMemberId(member.id);
     try {
@@ -337,6 +359,15 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     event.bankInfo || event.paypayInfo || event.paymentNote
   );
   const paypayUrl = extractFirstUrl(event.paypayInfo);
+  const paypayCleanText = paypayUrl
+    ? event.paypayInfo.replace(paypayUrl, "").trim()
+    : event.paypayInfo.trim();
+
+  const lineLinkUrl = extractFirstUrl(event.lineUrl);
+  const lineCleanId = lineLinkUrl
+    ? event.lineUrl.replace(lineLinkUrl, "").trim()
+    : event.lineUrl.trim();
+  const hasLineCard = Boolean(event.lineUrl.trim());
 
   // Separate clean address vs map URL (backward-compatible if URL was pasted into location)
   const fallbackLocationUrl = extractFirstUrl(event.location);
@@ -644,8 +675,8 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                     <div className="text-[11px] font-bold text-rose-600">
                       {t.paypayTitle}
                     </div>
-                    <p className="mt-0.5 break-all text-sm font-medium text-slate-900">
-                      {event.paypayInfo}
+                    <p className="mt-0.5 break-words text-sm font-bold text-slate-900">
+                      {paypayCleanText || t.paypayCleanLabel}
                     </p>
                   </div>
                 </div>
@@ -655,29 +686,31 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                       href={paypayUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       {t.openLink}
                     </a>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => copyText("paypay", event.paypayInfo)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    {copiedKey === "paypay" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        {t.copied}
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        {t.copy}
-                      </>
-                    )}
-                  </button>
+                  {!paypayUrl && (
+                    <button
+                      type="button"
+                      onClick={() => copyText("paypay", event.paypayInfo)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      {copiedKey === "paypay" ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          {t.copied}
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          {t.copy}
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -1079,6 +1112,77 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
       );
     }
 
+    if (key === "line") {
+      if (!hasLineCard) return null;
+      return (
+        <section
+          key="line"
+          className={`rounded-3xl border border-[#06C755]/30 p-5 shadow-xs sm:p-6 ${cardSurface}`}
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              {/* Official LINE green badge icon */}
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#06C755] text-white shadow-md shadow-[#06C755]/25">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-7 w-7 fill-current"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3C6.48 3 2 6.58 2 11c0 2.54 1.48 4.8 3.8 6.28-.14.52-.54 1.98-.62 2.28-.1.36.13.36.28.26.12-.08 1.88-1.26 2.64-1.78.92.25 1.9.38 2.9.38 5.52 0 10-3.58 10-8s-4.48-8-10-8zm-3.2 9.8H6.5a.6.6 0 0 1-.6-.6V8.8a.6.6 0 1 1 1.2 0v2.8h1.7a.6.6 0 1 1 0 1.2zm2.1-.6a.6.6 0 1 1-1.2 0V8.8a.6.6 0 1 1 1.2 0v3.4zm4.9 0a.6.6 0 0 1-.42.57.62.62 0 0 1-.67-.22l-1.91-2.55v2.2a.6.6 0 1 1-1.2 0V8.8a.6.6 0 0 1 1.08-.36l1.92 2.56V8.8a.6.6 0 1 1 1.2 0v3.4zm3.4-2.2a.6.6 0 1 1 0 1.2h-1.4v.4h1.4a.6.6 0 1 1 0 1.2h-2a.6.6 0 0 1-.6-.6V8.8a.6.6 0 0 1 .6-.6h2a.6.6 0 1 1 0 1.2h-1.4v.6h1.4z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                  {t.lineCardTitle}
+                </h2>
+                <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
+                  {event.lineNote || t.lineCardDefaultDesc}
+                </p>
+                {!lineLinkUrl && lineCleanId && (
+                  <p className="mt-1.5 inline-flex items-center rounded-lg bg-[#06C755]/10 px-2.5 py-1 text-xs font-bold text-[#04883a]">
+                    ID: {lineCleanId}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {lineLinkUrl ? (
+                <a
+                  href={lineLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#06C755] px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-[#06C755]/25 transition hover:bg-[#05b34c] active:scale-95 sm:text-sm"
+                >
+                  <span>{t.lineAddButton}</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => copyText("line", lineCleanId)}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#06C755] px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-[#06C755]/25 transition hover:bg-[#05b34c]"
+                >
+                  {copiedKey === "line" ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      {t.copied}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      {t.copy}
+                    </>
+                  )}
+                </button>
+              )}
+              {renderReorderControls("line")}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     if (key === "game") {
       return (
         <section
@@ -1338,7 +1442,8 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Prominent Header + Large High-Visibility Exit Organizer Mode Button */}
+              <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -1352,10 +1457,10 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 <button
                   type="button"
                   onClick={handleLockOrganizer}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-5 py-3.5 text-sm font-extrabold text-white shadow-md shadow-rose-600/25 transition hover:bg-rose-700 active:scale-[0.99] sm:text-base"
                 >
-                  <Unlock className="h-3.5 w-3.5" />
-                  {t.lockOrganizer}
+                  <Unlock className="h-5 w-5" />
+                  <span>{t.lockOrganizer}</span>
                 </button>
               </div>
 
@@ -1543,6 +1648,50 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Host LINE Card Quick Setup */}
+              <div className="border-t border-slate-100 pt-4">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#06C755] text-[10px] font-black text-white">
+                    L
+                  </span>
+                  <span>{t.lineSectionSetupTitle}</span>
+                </div>
+                <form onSubmit={handleSaveLine} className="space-y-2">
+                  <input
+                    type="text"
+                    value={draftLineUrl}
+                    onChange={(e) => setDraftLineUrl(e.target.value)}
+                    placeholder={t.lineUrlPlaceholder}
+                    maxLength={500}
+                    aria-label={t.lineUrlLabel}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#06C755] focus:bg-white focus:outline-none"
+                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={draftLineNote}
+                      onChange={(e) => setDraftLineNote(e.target.value)}
+                      placeholder={t.lineNotePlaceholder}
+                      maxLength={300}
+                      aria-label={t.lineNoteLabel}
+                      className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#06C755] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingOption}
+                      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#06C755] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#05b34c] disabled:opacity-50"
+                    >
+                      {t.save}
+                    </button>
+                  </div>
+                  {lineSavedNotice && (
+                    <p className="text-xs font-semibold text-[#04883a]">
+                      ✓ {t.lineSavedHint}
+                    </p>
+                  )}
+                </form>
               </div>
 
               {/* Section Order Customizer */}

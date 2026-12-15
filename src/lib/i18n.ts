@@ -69,6 +69,16 @@ export interface Dictionary {
   gameCardDesc: string;
   gameCardButton: string;
   paypayTapHint: string;
+  paypayCleanLabel: string;
+  lineCardTitle: string;
+  lineCardDefaultDesc: string;
+  lineAddButton: string;
+  lineSectionSetupTitle: string;
+  lineUrlLabel: string;
+  lineUrlPlaceholder: string;
+  lineNoteLabel: string;
+  lineNotePlaceholder: string;
+  lineSavedHint: string;
   organizerPanelTitle: string;
   organizerPanelHint: string;
   defaultFeeLabel: string;
@@ -251,6 +261,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       payment: "お支払い案内",
       members: "参加者リスト",
       progress: "回収状況",
+      line: "幹事のLINE",
       game: "パーティーゲーム",
     },
     moveUp: "上へ",
@@ -259,6 +270,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     gameCardDesc: "イベント参加者メンバーでそのまま遊べる！60fps物理ビー玉レースで1位や最下位を決めよう。",
     gameCardButton: "マーブルルーレットを遊ぶ",
     paypayTapHint: "PayPayをタップすると支払い画面が開きます",
+    paypayCleanLabel: "PayPayで送金する",
+    lineCardTitle: "幹事のLINEを追加",
+    lineCardDefaultDesc: "当日の連絡やご質問はこちらからお気軽にどうぞ！",
+    lineAddButton: "LINE友だち追加",
+    lineSectionSetupTitle: "幹事LINE追加カード（未入力で非表示）",
+    lineUrlLabel: "LINE友だち追加URL または LINE ID",
+    lineUrlPlaceholder: "例：https://line.me/ti/p/... または LINE ID",
+    lineNoteLabel: "ひとこと案内（任意）",
+    lineNotePlaceholder: "例：遅刻や質問の連絡はこちらへ！",
+    lineSavedHint: "LINE設定を保存しました",
     organizerPanelTitle: "幹事メニュー",
     organizerPanelHint: "URL共有・CSV・背景・レイアウト・金額表示設定は幹事モード内で操作できます。",
     defaultFeeLabel: "1人あたりの会費",
@@ -441,6 +462,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       payment: "송금 안내",
       members: "참여자 명단",
       progress: "전체 수금 현황",
+      line: "총무 LINE",
       game: "파티 게임",
     },
     moveUp: "위로",
@@ -449,6 +471,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     gameCardDesc: "등록된 모임 참가자 명단으로 누구나 바로 즐기는 60fps 마블 룰렛! 경품 추첨·벌칙 뽑기에 딱이에요.",
     gameCardButton: "마블 룰렛 시작하기",
     paypayTapHint: "PayPay를 터치하면 바로 송금 화면으로 이동합니다",
+    paypayCleanLabel: "PayPay로 송금하기",
+    lineCardTitle: "총무 LINE 추가하기",
+    lineCardDefaultDesc: "당일 연락이나 문의사항은 총무 LINE으로 편하게 보내주세요!",
+    lineAddButton: "LINE 친구 추가",
+    lineSectionSetupTitle: "총무 LINE 추가 카드 (비워두면 비표시)",
+    lineUrlLabel: "LINE 친구 추가 URL 또는 LINE ID",
+    lineUrlPlaceholder: "예: https://line.me/ti/p/... 또는 LINE ID",
+    lineNoteLabel: "안내 문구 (선택)",
+    lineNotePlaceholder: "예: 지각이나 문의사항은 여기로 연락해 주세요!",
+    lineSavedHint: "LINE 설정이 저장되었습니다",
     organizerPanelTitle: "총무 메뉴",
     organizerPanelHint: "링크 복사·CSV·배경 테마·레이아웃·총금액 표시 설정은 총무 모드에서 사용할 수 있습니다.",
     defaultFeeLabel: "1인당 기본 회비",
@@ -631,6 +663,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       payment: "Payment Details",
       members: "Participants",
       progress: "Collection Progress",
+      line: "Host LINE",
       game: "Party Game",
     },
     moveUp: "Up",
@@ -639,6 +672,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     gameCardDesc: "Play a 60fps physics Marble Roulette race with everyone on the participant list!",
     gameCardButton: "Play Marble Roulette",
     paypayTapHint: "Tap PayPay to open the payment page directly",
+    paypayCleanLabel: "Send via PayPay",
+    lineCardTitle: "Add Host on LINE",
+    lineCardDefaultDesc: "Reach out to the organizer on LINE for questions or day-of updates!",
+    lineAddButton: "Add on LINE",
+    lineSectionSetupTitle: "Host LINE Card (Hidden when empty)",
+    lineUrlLabel: "LINE Friend Link or LINE ID",
+    lineUrlPlaceholder: "e.g. https://line.me/ti/p/... or LINE ID",
+    lineNoteLabel: "Short Note (Optional)",
+    lineNotePlaceholder: "e.g. Message me here if you're running late!",
+    lineSavedHint: "LINE settings saved",
     organizerPanelTitle: "Host Controls",
     organizerPanelHint: "Link sharing, CSV, themes, layout order, and amount privacy are in Host Mode.",
     defaultFeeLabel: "Fee per Person",
