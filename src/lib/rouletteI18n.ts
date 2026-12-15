@@ -1,6 +1,6 @@
 import type { Locale } from "./types";
 
-export type RouletteMapId = "pinball" | "spiral" | "pachinko";
+export type RouletteMapId = "pinball" | "lucky" | "superbounce" | "spiral";
 export type WinMode = "first" | "last" | "custom";
 export type MemberFilter = "all" | "confirmed" | "paid" | "unpaid";
 
@@ -82,16 +82,20 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     courseLabel: "コース選択",
     maps: {
       pinball: {
-        name: "ピンボール・クラシック",
-        desc: "風車・バンパー・ジグザグ坂の王道コース",
+        name: "ピンボール逆転",
+        desc: "回転パドル群＆狭いゴール入口の妨害バーで大逆転！",
+      },
+      lucky: {
+        name: "ラッキーセンター",
+        desc: "中央の穴にスッと入れば勝ち！外すと横から打ち上げ再挑戦",
+      },
+      superbounce: {
+        name: "スーパーバウンス",
+        desc: "超反発ゴールドリングで空高く跳ね上がる激アツ逆転コース",
       },
       spiral: {
         name: "スパイラル回転",
-        desc: "大量の回転バーで大逆転が起きやすいカオスコース",
-      },
-      pachinko: {
-        name: "パチンコ・ドロップ",
-        desc: "高密度の釘と砂時計ゲートを抜ける運試しコース",
+        desc: "大量の回転バー＆最後の狭門を抜けるカオスコース",
       },
     },
     winRuleLabel: "当選ルール",
@@ -146,16 +150,20 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     courseLabel: "코스 선택",
     maps: {
       pinball: {
-        name: "핀볼 클래식",
-        desc: "회전 바람개비·범퍼·지그재그 경사로 정석 코스",
+        name: "핀볼 대역전",
+        desc: "회전 패들 구간 & 결승 앞 좁은 통로 방해 막대로 막판 역전!",
+      },
+      lucky: {
+        name: "럭키 센터 홀",
+        desc: "가운데 구멍으로 슉 들어가야 골인! 빗나가면 옆에서 재발사",
+      },
+      superbounce: {
+        name: "슈퍼 바운스 역전",
+        desc: "하늘 높이 튕겨 오르는 황금 바운스 링 피라미드 대혼전",
       },
       spiral: {
         name: "스파이럴 회전",
-        desc: "수많은 회전 막대로 대역전이 터지는 혼돈 코스",
-      },
-      pachinko: {
-        name: "파칭코 드롭",
-        desc: "촘촘한 핀 숲과 모래시계 관문을 통과하는 운빨 코스",
+        desc: "수많은 회전 막대와 마지막 좁은 관문을 뚫는 혼돈 코스",
       },
     },
     winRuleLabel: "당첨 조건",
@@ -210,16 +218,20 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     courseLabel: "Course",
     maps: {
       pinball: {
-        name: "Pinball Classic",
-        desc: "Windmills, neon bumpers, and zigzag chutes",
+        name: "Pinball Comeback",
+        desc: "Spinning paddle rows & a narrow finish throat with sweeper bar",
+      },
+      lucky: {
+        name: "Lucky Center Hole",
+        desc: "Drop straight into the center hole — miss and get launched back up!",
+      },
+      superbounce: {
+        name: "Super Bounce Chaos",
+        desc: "Mega-bouncy golden rings catapult leaders sky-high for wild upsets",
       },
       spiral: {
         name: "Spiral Spinners",
-        desc: "High-chaos rotating bars for wild comebacks",
-      },
-      pachinko: {
-        name: "Pachinko Drop",
-        desc: "Dense peg forest and dramatic hourglass funnel",
+        desc: "High-chaos rotating bars ending in a tight comeback funnel",
       },
     },
     winRuleLabel: "Winning Rule",

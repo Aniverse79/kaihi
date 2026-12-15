@@ -91,6 +91,52 @@ class RouletteAudioEngine {
     osc.stop(now + 0.14);
   }
 
+  playSuperBounce() {
+    const nowMs = performance.now();
+    if (nowMs - this.lastBumperAt < 75) return;
+    this.lastBumperAt = nowMs;
+
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+
+  playLauncher() {
+    const nowMs = performance.now();
+    if (nowMs - this.lastBumperAt < 110) return;
+    this.lastBumperAt = nowMs;
+
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.18);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
+
   playFinishTick() {
     const ctx = this.getCtx();
     if (!ctx) return;

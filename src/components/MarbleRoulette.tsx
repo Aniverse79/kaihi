@@ -37,7 +37,7 @@ import {
   WALL_RIGHT,
   WORLD_WIDTH,
   type BuiltCourse,
-  type ObstacleKind,
+  type ObstaclePlugin,
 } from "@/lib/rouletteMaps";
 import type { EventDTO } from "@/lib/types";
 
@@ -106,9 +106,8 @@ interface ConfettiParticle {
 type RacePhase = "idle" | "countdown" | "racing" | "finished";
 type QualityLevel = "standard" | "high" | "ultra";
 
-function getBodyMeta(body: Matter.Body): { kind?: ObstacleKind; color?: string } {
-  return (body as Matter.Body & { plugin?: { kind?: ObstacleKind; color?: string } })
-    .plugin || {};
+function getBodyMeta(body: Matter.Body): Partial<ObstaclePlugin> {
+  return (body as Matter.Body & { plugin?: Partial<ObstaclePlugin> }).plugin || {};
 }
 
 export function MarbleRoulette({ event }: { event: EventDTO }) {
@@ -341,7 +340,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         };
       });
 
-      // Collision listener for bumper boost & sound effects
+      // Collision listener for bumpers, super-bumpers, launchers & sound effects
       Matter.Events.on(engine, "collisionStart", (evt) => {
         if (phaseRef.current !== "racing") return;
         for (const pair of evt.pairs) {
@@ -349,39 +348,61 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           const metaA = getBodyMeta(bodyA);
           const metaB = getBodyMeta(bodyB);
 
-          let bumperBody: Matter.Body | null = null;
+          let obstacleBody: Matter.Body | null = null;
+          let obstacleMeta: Partial<ObstaclePlugin> | null = null;
           let marbleBody: Matter.Body | null = null;
 
-          if (metaA.kind === "bumper" && bodyB.label.startsWith("marble:")) {
-            bumperBody = bodyA;
+          if (bodyB.label.startsWith("marble:") && metaA.kind) {
+            obstacleBody = bodyA;
+            obstacleMeta = metaA;
             marbleBody = bodyB;
-          } else if (metaB.kind === "bumper" && bodyA.label.startsWith("marble:")) {
-            bumperBody = bodyB;
+          } else if (bodyA.label.startsWith("marble:") && metaB.kind) {
+            obstacleBody = bodyB;
+            obstacleMeta = metaB;
             marbleBody = bodyA;
           }
 
-          if (bumperBody && marbleBody) {
-            bumperFlashRef.current.set(bumperBody.id, performance.now());
-            const dx = marbleBody.position.x - bumperBody.position.x;
-            const dy = marbleBody.position.y - bumperBody.position.y;
+          if (!obstacleBody || !obstacleMeta || !marbleBody) continue;
+
+          if (obstacleMeta.kind === "superBumper") {
+            bumperFlashRef.current.set(obstacleBody.id, performance.now());
+            const dx = marbleBody.position.x - obstacleBody.position.x;
+            const dy = marbleBody.position.y - obstacleBody.position.y;
             const len = Math.hypot(dx, dy) || 1;
-            const kick = 13.5;
+            // Big dramatic upward-biased bounce (Image 3!) so leaders can rocket sky-high!
+            const kick = 25.5;
+            const vx = (dx / len) * kick + (Math.random() - 0.5) * 4.5;
+            const rawVy = (dy / len) * kick - 7.5;
+            const vy = Math.max(-29, Math.min(rawVy, dy < 10 ? -16 : 14));
+            Matter.Body.setVelocity(marbleBody, { x: vx, y: vy });
+            rouletteAudio.playSuperBounce();
+          } else if (obstacleMeta.kind === "launcher") {
+            bumperFlashRef.current.set(obstacleBody.id, performance.now());
+            const lvx = (obstacleMeta.launchVx ?? 0) + (Math.random() - 0.5) * 2.2;
+            const lvy = obstacleMeta.launchVy ?? -32;
+            Matter.Body.setVelocity(marbleBody, { x: lvx, y: lvy });
+            rouletteAudio.playLauncher();
+          } else if (obstacleMeta.kind === "bumper") {
+            bumperFlashRef.current.set(obstacleBody.id, performance.now());
+            const dx = marbleBody.position.x - obstacleBody.position.x;
+            const dy = marbleBody.position.y - obstacleBody.position.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const kick = 14.5;
             Matter.Body.setVelocity(marbleBody, {
               x: (dx / len) * kick + (Math.random() - 0.5) * 2.5,
-              y: (dy / len) * kick - 2.0,
+              y: (dy / len) * kick - 2.2,
             });
             rouletteAudio.playBumperBounce();
           } else if (
-            metaA.kind === "peg" ||
-            metaB.kind === "peg" ||
-            metaA.kind === "spinner" ||
-            metaB.kind === "spinner"
+            obstacleMeta.kind === "peg" ||
+            obstacleMeta.kind === "spinner" ||
+            obstacleMeta.kind === "diamond"
           ) {
             const relSpeed = Math.hypot(
               bodyA.velocity.x - bodyB.velocity.x,
               bodyA.velocity.y - bodyB.velocity.y
             );
-            if (relSpeed > 2.2) {
+            if (relSpeed > 2.0) {
               rouletteAudio.playPegClink(Math.min(1, relSpeed / 12));
             }
           }
@@ -497,6 +518,53 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         return;
       }
 
+      if (kind === "superBumper") {
+        const r = body.circleRadius || 42;
+        const flashAt = bumperFlashRef.current.get(body.id) || 0;
+        const flashProgress = Math.max(0, 1 - (nowMs - flashAt) / 280);
+        const drawR = r * (1 + flashProgress * 0.22);
+
+        ctx.save();
+        // Expanding golden shockwave ring on hit!
+        if (flashProgress > 0.05) {
+          ctx.beginPath();
+          ctx.arc(
+            body.position.x,
+            body.position.y,
+            r * (1.2 + (1 - flashProgress) * 0.85),
+            0,
+            Math.PI * 2
+          );
+          ctx.strokeStyle = `rgba(253, 224, 71, ${flashProgress * 0.8})`;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        // Hollow glowing golden double-ring look (just like Image 3!)
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 18 + flashProgress * 26;
+        ctx.beginPath();
+        ctx.arc(body.position.x, body.position.y, drawR, 0, Math.PI * 2);
+        ctx.fillStyle =
+          flashProgress > 0.25
+            ? "rgba(254, 240, 138, 0.75)"
+            : "rgba(250, 204, 21, 0.16)";
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = flashProgress > 0.2 ? "#ffffff" : color;
+        ctx.stroke();
+
+        // Inner concentric golden ring
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(body.position.x, body.position.y, drawR * 0.64, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
       if (kind === "bumper") {
         const r = body.circleRadius || 38;
         const flashAt = bumperFlashRef.current.get(body.id) || 0;
@@ -524,12 +592,16 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         return;
       }
 
-      // Compound or polygon bodies (ramps, spinners, walls, gate)
+      // Compound or polygon bodies (ramps, spinners, diamonds, launchers, walls, gate)
       const parts = body.parts.length > 1 ? body.parts.slice(1) : [body];
+      const flashAt = bumperFlashRef.current.get(body.id) || 0;
+      const flashProgress =
+        kind === "launcher" ? Math.max(0, 1 - (nowMs - flashAt) / 260) : 0;
+
       ctx.save();
-      if (kind === "spinner") {
+      if (kind === "spinner" || kind === "diamond" || kind === "launcher") {
         ctx.shadowColor = color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = kind === "diamond" ? 20 : 14 + flashProgress * 20;
       }
       for (const part of parts) {
         const verts = part.vertices;
@@ -549,6 +621,18 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           ctx.lineWidth = 2.5;
           ctx.strokeStyle = "#fef3c7";
           ctx.stroke();
+        } else if (kind === "diamond") {
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = "rgba(224, 242, 254, 0.9)";
+          ctx.stroke();
+        } else if (kind === "launcher") {
+          ctx.fillStyle = flashProgress > 0.2 ? "#ffffff" : color;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#cffafe";
+          ctx.stroke();
         } else {
           ctx.fillStyle = color;
           ctx.fill();
@@ -557,12 +641,21 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           ctx.stroke();
         }
       }
-      if (kind === "spinner") {
+      if (kind === "spinner" || kind === "diamond") {
         ctx.shadowBlur = 0;
         ctx.beginPath();
-        ctx.arc(body.position.x, body.position.y, 9, 0, Math.PI * 2);
+        ctx.arc(body.position.x, body.position.y, kind === "diamond" ? 12 : 9, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
+      } else if (kind === "launcher") {
+        // Animated upward chevron indicator on launcher pads
+        ctx.shadowBlur = 0;
+        const pulse = Math.sin(nowMs / 160) * 4;
+        ctx.fillStyle = "#083344";
+        ctx.font = "900 18px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("▲▲", body.position.x, body.position.y + pulse * 0.4);
       }
       ctx.restore();
     };
@@ -701,13 +794,13 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           focusMarble = isLastMode ? byLead[byLead.length - 1] : byLead[0];
         }
 
-        // Dramatic slow-mo when the decisive marble approaches the finish line
+        // Dramatic slow-mo when the decisive marble plunges into the final finish chute
         const decisiveApproaching =
           curPhase === "racing" &&
           !winnerTriggeredRef.current &&
           finishedCountRef.current === targetRank - 1 &&
           byLead.length > 0 &&
-          byLead[0].body.position.y >= course.finishY - 360 &&
+          byLead[0].body.position.y >= course.finishY - 290 &&
           byLead[0].body.position.y < course.finishY + 25;
 
         if (decisiveApproaching) {
@@ -1517,8 +1610,8 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
             <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
               {rt.courseLabel}
             </h2>
-            <div className="space-y-2">
-              {(["pinball", "spiral", "pachinko"] as RouletteMapId[]).map((id) => {
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+              {(["pinball", "lucky", "superbounce", "spiral"] as RouletteMapId[]).map((id) => {
                 const active = mapId === id;
                 return (
                   <button
