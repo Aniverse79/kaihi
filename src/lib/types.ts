@@ -76,6 +76,7 @@ export interface EventDTO {
   description: string;
   theme: EventTheme;
   coverIcon: EventCoverId;
+  customCover: string;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
   currency: CurrencyCode;

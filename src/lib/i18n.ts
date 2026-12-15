@@ -56,6 +56,15 @@ export interface Dictionary {
   descriptionPlaceholder: string;
   coverSectionLabel: string;
   covers: Record<EventCoverId, string>;
+  uploadCoverButton: string;
+  uploadingCover: string;
+  removeUploadedCover: string;
+  customCoverBadge: string;
+  errImageUpload: string;
+  deleteEventButton: string;
+  deletingEvent: string;
+  deleteEventDesc: string;
+  deleteEventConfirm: string;
   themeSectionLabel: string;
   themes: Record<EventTheme, string>;
   hideAmountsLabel: string;
@@ -243,6 +252,15 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       birthday: "誕生日・お祝い",
       trip: "旅行・合宿",
     },
+    uploadCoverButton: "自分の画像をアップロード",
+    uploadingCover: "処理中...",
+    removeUploadedCover: "画像を削除",
+    customCoverBadge: "カスタム画像",
+    errImageUpload: "画像の読み込みに失敗しました。別の画像をお試しください。",
+    deleteEventButton: "このイベントを完全に削除する",
+    deletingEvent: "削除中...",
+    deleteEventDesc: "イベントを削除すると、参加者データとアップロード画像もすべて完全に削除されます。",
+    deleteEventConfirm: "本当にこのイベントを削除しますか？\nアップロードされた画像と参加者リストもすべて完全に消去され、元に戻せません。",
     themeSectionLabel: "背景テーマ（パステルアニメーション）",
     themes: {
       default: "シンプル",
@@ -444,6 +462,15 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       birthday: "생일·축하",
       trip: "여행·MT",
     },
+    uploadCoverButton: "내 이미지 직접 업로드",
+    uploadingCover: "처리 중...",
+    removeUploadedCover: "업로드 이미지 제거",
+    customCoverBadge: "직접 업로드",
+    errImageUpload: "이미지를 불러오지 못했습니다. 다른 이미지를 선택해 주세요.",
+    deleteEventButton: "이 이벤트 완전 삭제하기",
+    deletingEvent: "삭제 중...",
+    deleteEventDesc: "이벤트를 삭제하면 참여자 명단과 업로드된 커버 이미지 데이터도 함께 영구 삭제됩니다.",
+    deleteEventConfirm: "정말 이 이벤트를 삭제할까요?\n업로드된 이미지와 참여자 데이터가 모두 영구 삭제되며 되돌릴 수 없습니다.",
     themeSectionLabel: "배경 테마 (움직이는 파스텔)",
     themes: {
       default: "심플",
@@ -645,6 +672,15 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       birthday: "Celebration",
       trip: "Group Trip",
     },
+    uploadCoverButton: "Upload Custom Image",
+    uploadingCover: "Processing...",
+    removeUploadedCover: "Remove Image",
+    customCoverBadge: "Custom",
+    errImageUpload: "Could not process image. Please try another photo.",
+    deleteEventButton: "Permanently Delete Event",
+    deletingEvent: "Deleting...",
+    deleteEventDesc: "Deleting this event permanently removes all participant data and any uploaded cover image.",
+    deleteEventConfirm: "Are you sure you want to permanently delete this event?\nAll participant data and uploaded images will be erased and cannot be recovered.",
     themeSectionLabel: "Background Theme (Animated Pastel)",
     themes: {
       default: "Clean",

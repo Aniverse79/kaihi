@@ -28,6 +28,20 @@ const VALID_COVERS = new Set<EventCoverId>([
   "trip",
 ]);
 
+const MAX_CUSTOM_COVER_LENGTH = 700_000; // ~500KB decoded image max
+
+function sanitizeCustomCover(raw: unknown): string {
+  const str = String(raw ?? "").trim();
+  if (!str) return "";
+  if (str.length > MAX_CUSTOM_COVER_LENGTH) {
+    throw new Error("IMAGE_TOO_LARGE");
+  }
+  if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(str)) {
+    throw new Error("INVALID_IMAGE");
+  }
+  return str;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -41,6 +55,13 @@ export async function POST(request: Request) {
     const theme: EventTheme = VALID_THEMES.has(themeRaw) ? themeRaw : "default";
     const coverRaw = String(body.coverIcon ?? "none").toLowerCase() as EventCoverId;
     const coverIcon: EventCoverId = VALID_COVERS.has(coverRaw) ? coverRaw : "none";
+    let customCover = "";
+    try {
+      customCover = sanitizeCustomCover(body.customCover);
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "INVALID_IMAGE";
+      return NextResponse.json({ error: code }, { status: 400 });
+    }
     const hideAmounts = Boolean(body.hideAmounts);
     const sectionOrder = normalizeSectionOrder(body.sectionOrder);
     const currencyRaw = String(body.currency ?? "JPY").toUpperCase() as CurrencyCode;
@@ -94,6 +115,7 @@ export async function POST(request: Request) {
       description,
       theme,
       coverIcon,
+      customCover,
       hideAmounts,
       sectionOrder,
       currency,

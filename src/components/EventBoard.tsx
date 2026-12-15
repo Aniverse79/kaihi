@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -30,7 +30,9 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Unlock,
+  Upload,
   UserPlus,
   Wallet,
   X,
@@ -38,13 +40,14 @@ import {
 import { useI18n } from "./I18nProvider";
 import { EVENT_THEMES, EventBackdrop, THEME_LIST } from "./EventBackdrop";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
+import { compressCoverImage } from "@/lib/imageUpload";
 import {
   extractFirstUrl,
   formatEventDateWithWeekday,
   formatMoney,
   formatShortDateTime,
 } from "@/lib/i18n";
-import { saveRecentEvent } from "@/lib/recent";
+import { removeRecentEvent, saveRecentEvent } from "@/lib/recent";
 import {
   AddMemberModal,
   EditEventModal,
@@ -68,6 +71,7 @@ const SELF_PAYMENT_METHODS: PaymentMethod[] = ["paypay", "bank", "cash", "other"
 
 export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const { locale, t } = useI18n();
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [event, setEvent] = useState<EventDTO>(initialEvent);
@@ -76,6 +80,9 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [savingOption, setSavingOption] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+  const [deletingEvent, setDeletingEvent] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<number | null>(null);
   const [showCreatedBanner, setShowCreatedBanner] = useState(
     searchParams.get("created") === "1"
@@ -200,8 +207,54 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   };
 
   const handleSelectCover = (nextCover: EventCoverId) => {
-    if (event.coverIcon === nextCover) return;
-    patchEventOption({ coverIcon: nextCover }, { coverIcon: nextCover });
+    if (!event.customCover && event.coverIcon === nextCover) return;
+    setCoverUploadError(null);
+    patchEventOption(
+      { coverIcon: nextCover, customCover: "" },
+      { coverIcon: nextCover, customCover: "" }
+    );
+  };
+
+  const handleUploadCustomCover = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCoverUploadError(null);
+    setUploadingCover(true);
+    try {
+      const dataUrl = await compressCoverImage(file);
+      await patchEventOption({ customCover: dataUrl }, { customCover: dataUrl });
+    } catch {
+      setCoverUploadError(t.errImageUpload);
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleClearCustomCover = () => {
+    setCoverUploadError(null);
+    patchEventOption({ customCover: "" }, { customCover: "" });
+  };
+
+  const handleDeleteEvent = async () => {
+    if (!window.confirm(t.deleteEventConfirm)) return;
+    setDeletingEvent(true);
+    try {
+      const res = await fetch(`/api/events/${event.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        removeRecentEvent(event.id);
+        router.push("/");
+        router.refresh();
+      } else {
+        setDeletingEvent(false);
+      }
+    } catch {
+      setDeletingEvent(false);
+    }
   };
 
   const handleToggleHideAmounts = () => {
@@ -378,6 +431,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const hasLocationBar = Boolean(cleanedAddress || resolvedMapUrl);
 
   const coverMeta = EVENT_COVERS[event.coverIcon] ?? EVENT_COVERS.none;
+  const activeCoverSrc = event.customCover || coverMeta.imageUrl;
 
   const cardSurface =
     event.theme && event.theme !== "default"
@@ -1288,11 +1342,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
           className={`overflow-hidden rounded-3xl border border-amber-200/70 shadow-sm ${cardSurface}`}
         >
           <div className="flex flex-col sm:flex-row">
-            {/* Optional Left/Top Event Cover Illustration */}
-            {coverMeta.imageUrl && (
+            {/* Optional Left/Top Event Cover Illustration or Custom Uploaded Photo */}
+            {activeCoverSrc && (
               <div className="relative h-48 w-full shrink-0 overflow-hidden bg-amber-50 sm:h-auto sm:w-52 md:w-56">
                 <img
-                  src={coverMeta.imageUrl}
+                  src={activeCoverSrc}
                   alt={event.title}
                   className="h-full w-full object-cover"
                 />
@@ -1576,7 +1630,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 </button>
               </div>
 
-              {/* Quick Cover Illustration Picker */}
+              {/* Quick Cover Illustration + Custom Image Upload Picker */}
               <div className="border-t border-slate-100 pt-4">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <ImageIcon className="h-3.5 w-3.5 text-indigo-600" />
@@ -1584,13 +1638,13 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 </div>
                 <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
                   {COVER_LIST.map((cid) => {
-                    const active = event.coverIcon === cid;
+                    const active = !event.customCover && event.coverIcon === cid;
                     const meta = EVENT_COVERS[cid];
                     return (
                       <button
                         key={cid}
                         type="button"
-                        disabled={savingOption}
+                        disabled={savingOption || uploadingCover}
                         onClick={() => handleSelectCover(cid)}
                         className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[10px] font-semibold transition disabled:opacity-60 ${
                           active
@@ -1616,6 +1670,51 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                     );
                   })}
                 </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/80">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingCover ? t.uploadingCover : t.uploadCoverButton}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={savingOption || uploadingCover}
+                      onChange={handleUploadCustomCover}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {event.customCover && (
+                    <div className="inline-flex items-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50/80 p-1.5 pr-2.5">
+                      <img
+                        src={event.customCover}
+                        alt={t.customCoverBadge}
+                        className="h-8 w-8 rounded-lg object-cover"
+                      />
+                      <span className="text-xs font-bold text-indigo-800">
+                        {t.customCoverBadge}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingOption}
+                        onClick={handleClearCustomCover}
+                        className="rounded-full p-0.5 text-slate-500 hover:bg-white hover:text-rose-600"
+                        aria-label={t.removeUploadedCover}
+                        title={t.removeUploadedCover}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {coverUploadError && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
+                    {coverUploadError}
+                  </p>
+                )}
               </div>
 
               {/* Instant Animated Pastel Background Theme Picker */}
@@ -1735,6 +1834,26 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              {/* Danger Zone: Permanently Delete Event (+ Uploaded Cover & Members) */}
+              <div className="border-t border-rose-100 pt-4">
+                <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-3.5">
+                  <p className="text-[11px] leading-relaxed text-rose-700">
+                    {t.deleteEventDesc}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={deletingEvent}
+                    onClick={handleDeleteEvent}
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-600 hover:text-white disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      {deletingEvent ? t.deletingEvent : t.deleteEventButton}
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>

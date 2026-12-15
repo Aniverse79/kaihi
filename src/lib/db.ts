@@ -105,6 +105,7 @@ async function getPgPool(): Promise<Pool> {
           description TEXT NOT NULL DEFAULT '',
           theme TEXT NOT NULL DEFAULT 'default',
           cover_icon TEXT NOT NULL DEFAULT 'none',
+          custom_cover TEXT NOT NULL DEFAULT '',
           hide_amounts INTEGER NOT NULL DEFAULT 0,
           section_order TEXT NOT NULL DEFAULT '',
           currency TEXT NOT NULL DEFAULT 'JPY',
@@ -125,6 +126,7 @@ async function getPgPool(): Promise<Pool> {
         ALTER TABLE events ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'default';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_icon TEXT NOT NULL DEFAULT 'none';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS custom_cover TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS hide_amounts INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE events ADD COLUMN IF NOT EXISTS section_order TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS line_url TEXT NOT NULL DEFAULT '';
@@ -190,6 +192,7 @@ async function getSqliteDb(): Promise<SqliteDb> {
       description TEXT NOT NULL DEFAULT '',
       theme TEXT NOT NULL DEFAULT 'default',
       cover_icon TEXT NOT NULL DEFAULT 'none',
+      custom_cover TEXT NOT NULL DEFAULT '',
       hide_amounts INTEGER NOT NULL DEFAULT 0,
       section_order TEXT NOT NULL DEFAULT '',
       currency TEXT NOT NULL DEFAULT 'JPY',
@@ -244,6 +247,9 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("cover_icon")) {
     db.exec("ALTER TABLE events ADD COLUMN cover_icon TEXT NOT NULL DEFAULT 'none'");
   }
+  if (!colNames.has("custom_cover")) {
+    db.exec("ALTER TABLE events ADD COLUMN custom_cover TEXT NOT NULL DEFAULT ''");
+  }
   if (!colNames.has("hide_amounts")) {
     db.exec("ALTER TABLE events ADD COLUMN hide_amounts INTEGER NOT NULL DEFAULT 0");
   }
@@ -282,6 +288,7 @@ export interface RawEventRow {
   description: string;
   theme: string;
   cover_icon: string;
+  custom_cover: string;
   hide_amounts: number;
   section_order: string;
   currency: string;
@@ -418,6 +425,7 @@ export async function getEventDTO(
     description: raw.description || "",
     theme: (raw.theme || "default") as EventTheme,
     coverIcon: (raw.cover_icon || "none") as EventCoverId,
+    customCover: raw.custom_cover || "",
     hideAmounts: Boolean(Number(raw.hide_amounts || 0)),
     sectionOrder: normalizeSectionOrder(raw.section_order),
     currency: (raw.currency || "JPY") as CurrencyCode,
@@ -444,6 +452,7 @@ export interface CreateEventInput {
   description: string;
   theme: EventTheme;
   coverIcon: EventCoverId;
+  customCover: string;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
   currency: CurrencyCode;
@@ -475,10 +484,10 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       await client.query(
         `INSERT INTO events (
           id, title, event_date, event_time, location, location_url, description,
-          theme, cover_icon, hide_amounts, section_order,
+          theme, cover_icon, custom_cover, hide_amounts, section_order,
           currency, default_amount, bank_info, paypay_info, payment_note,
           line_url, line_note, pin_hash, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
         [
           slug,
           input.title,
@@ -489,6 +498,7 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           input.description,
           input.theme,
           input.coverIcon,
+          input.customCover,
           hideAmountsInt,
           sectionOrderJson,
           input.currency,
@@ -531,10 +541,10 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
     db.prepare(
       `INSERT INTO events (
         id, title, event_date, event_time, location, location_url, description,
-        theme, cover_icon, hide_amounts, section_order,
+        theme, cover_icon, custom_cover, hide_amounts, section_order,
         currency, default_amount, bank_info, paypay_info, payment_note,
         line_url, line_note, pin_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
@@ -545,6 +555,7 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       input.description,
       input.theme,
       input.coverIcon,
+      input.customCover,
       hideAmountsInt,
       sectionOrderJson,
       input.currency,
@@ -589,6 +600,7 @@ export async function updateEventDetails(
     description?: string;
     theme?: EventTheme;
     coverIcon?: EventCoverId;
+    customCover?: string;
     hideAmounts?: boolean;
     sectionOrder?: EventSectionKey[];
     currency?: CurrencyCode;
@@ -612,6 +624,10 @@ export async function updateEventDetails(
   const nextDesc = updates.description ?? (existing.description || "");
   const nextTheme = updates.theme ?? (existing.theme || "default");
   const nextCover = updates.coverIcon ?? (existing.cover_icon || "none");
+  const nextCustomCover =
+    updates.customCover !== undefined
+      ? updates.customCover
+      : existing.custom_cover || "";
   const nextHideAmounts =
     updates.hideAmounts !== undefined
       ? updates.hideAmounts
@@ -636,10 +652,10 @@ export async function updateEventDetails(
       `UPDATE events
        SET title = $1, event_date = $2, event_time = $3, location = $4,
            location_url = $5, description = $6, theme = $7, cover_icon = $8,
-           hide_amounts = $9, section_order = $10, currency = $11,
-           default_amount = $12, bank_info = $13, paypay_info = $14,
-           payment_note = $15, line_url = $16, line_note = $17, updated_at = $18
-       WHERE id = $19`,
+           custom_cover = $9, hide_amounts = $10, section_order = $11, currency = $12,
+           default_amount = $13, bank_info = $14, paypay_info = $15,
+           payment_note = $16, line_url = $17, line_note = $18, updated_at = $19
+       WHERE id = $20`,
       [
         nextTitle,
         nextDate,
@@ -649,6 +665,7 @@ export async function updateEventDetails(
         nextDesc,
         nextTheme,
         nextCover,
+        nextCustomCover,
         nextHideAmounts,
         nextSectionOrder,
         nextCurrency,
@@ -670,7 +687,7 @@ export async function updateEventDetails(
     `UPDATE events
      SET title = ?, event_date = ?, event_time = ?, location = ?,
          location_url = ?, description = ?, theme = ?, cover_icon = ?,
-         hide_amounts = ?, section_order = ?, currency = ?,
+         custom_cover = ?, hide_amounts = ?, section_order = ?, currency = ?,
          default_amount = ?, bank_info = ?, paypay_info = ?,
          payment_note = ?, line_url = ?, line_note = ?, updated_at = ?
      WHERE id = ?`
@@ -683,6 +700,7 @@ export async function updateEventDetails(
     nextDesc,
     nextTheme,
     nextCover,
+    nextCustomCover,
     nextHideAmounts,
     nextSectionOrder,
     nextCurrency,
@@ -695,6 +713,19 @@ export async function updateEventDetails(
     now,
     eventId
   );
+}
+
+/** Permanently deletes an event, its uploaded custom_cover data, and all members (CASCADE). */
+export async function deleteEventById(eventId: string): Promise<boolean> {
+  if (getPostgresUrl()) {
+    const pool = await getPgPool();
+    const res = await pool.query("DELETE FROM events WHERE id = $1", [eventId]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  const db = await getSqliteDb();
+  const result = db.prepare("DELETE FROM events WHERE id = ?").run(eventId);
+  return Number(result.changes) > 0;
 }
 
 export async function getMemberById(

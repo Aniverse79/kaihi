@@ -12,11 +12,13 @@ import {
   UserPlus,
   Settings,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
+import { compressCoverImage } from "@/lib/imageUpload";
 import { formatMoney } from "@/lib/i18n";
 import type {
   CurrencyCode,
@@ -785,6 +787,8 @@ export function EditEventModal({
   const [locationUrl, setLocationUrl] = useState(event.locationUrl);
   const [description, setDescription] = useState(event.description);
   const [coverIcon, setCoverIcon] = useState<EventCoverId>(event.coverIcon);
+  const [customCover, setCustomCover] = useState(event.customCover);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [theme, setTheme] = useState<EventTheme>(event.theme);
   const [hideAmounts, setHideAmounts] = useState(event.hideAmounts);
   const [currency, setCurrency] = useState<CurrencyCode>(event.currency);
@@ -806,6 +810,7 @@ export function EditEventModal({
       setLocationUrl(event.locationUrl);
       setDescription(event.description);
       setCoverIcon(event.coverIcon);
+      setCustomCover(event.customCover);
       setTheme(event.theme);
       setHideAmounts(event.hideAmounts);
       setCurrency(event.currency);
@@ -839,6 +844,7 @@ export function EditEventModal({
           locationUrl: locationUrl.trim(),
           description: description.trim(),
           coverIcon,
+          customCover,
           theme,
           hideAmounts,
           currency,
@@ -941,13 +947,16 @@ export function EditEventModal({
           </label>
           <div className="grid grid-cols-4 gap-1.5">
             {COVER_LIST.map((cid) => {
-              const active = coverIcon === cid;
+              const active = !customCover && coverIcon === cid;
               const meta = EVENT_COVERS[cid];
               return (
                 <button
                   key={cid}
                   type="button"
-                  onClick={() => setCoverIcon(cid)}
+                  onClick={() => {
+                    setCustomCover("");
+                    setCoverIcon(cid);
+                  }}
                   className={`flex flex-col items-center gap-1 rounded-xl border p-1 text-[10px] font-semibold transition ${
                     active
                       ? "border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-500/20"
@@ -969,6 +978,55 @@ export function EditEventModal({
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100/70">
+              <Upload className="h-3.5 w-3.5" />
+              <span>{uploadingCover ? t.uploadingCover : t.uploadCoverButton}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploadingCover}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setError(null);
+                  setUploadingCover(true);
+                  try {
+                    const dataUrl = await compressCoverImage(file);
+                    setCustomCover(dataUrl);
+                  } catch {
+                    setError(t.errImageUpload);
+                  } finally {
+                    setUploadingCover(false);
+                  }
+                }}
+                className="hidden"
+              />
+            </label>
+
+            {customCover && (
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50/70 p-1 pr-2">
+                <img
+                  src={customCover}
+                  alt={t.customCoverBadge}
+                  className="h-7 w-7 rounded-md object-cover"
+                />
+                <span className="text-[11px] font-bold text-indigo-800">
+                  {t.customCoverBadge}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCustomCover("")}
+                  className="rounded-full p-0.5 text-slate-500 hover:bg-white hover:text-rose-600"
+                  aria-label={t.removeUploadedCover}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

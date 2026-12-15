@@ -13,11 +13,14 @@ import {
   Sparkles,
   ArrowRight,
   ListPlus,
+  Upload,
+  X,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
+import { compressCoverImage } from "@/lib/imageUpload";
 import { formatMoney } from "@/lib/i18n";
 import { saveRecentEvent } from "@/lib/recent";
 import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
@@ -44,6 +47,8 @@ export function CreateEventForm() {
   const [locationUrl, setLocationUrl] = useState("");
   const [description, setDescription] = useState("");
   const [coverIcon, setCoverIcon] = useState<EventCoverId>("bonenkai");
+  const [customCover, setCustomCover] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [theme, setTheme] = useState<EventTheme>("default");
   const [hideAmounts, setHideAmounts] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
@@ -143,6 +148,22 @@ export function CreateEventForm() {
     [validMembers]
   );
 
+  const handleCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setUploadingCover(true);
+    try {
+      const dataUrl = await compressCoverImage(file);
+      setCustomCover(dataUrl);
+    } catch {
+      setError(t.errImageUpload);
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -187,6 +208,7 @@ export function CreateEventForm() {
           locationUrl: locationUrl.trim(),
           description: description.trim(),
           coverIcon,
+          customCover,
           theme,
           hideAmounts,
           currency,
@@ -346,13 +368,16 @@ export function CreateEventForm() {
           </span>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {COVER_LIST.map((cid) => {
-              const active = coverIcon === cid;
+              const active = !customCover && coverIcon === cid;
               const meta = EVENT_COVERS[cid];
               return (
                 <button
                   key={cid}
                   type="button"
-                  onClick={() => setCoverIcon(cid)}
+                  onClick={() => {
+                    setCustomCover("");
+                    setCoverIcon(cid);
+                  }}
                   className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition ${
                     active
                       ? "border-indigo-500 bg-indigo-50/70 text-indigo-800 ring-2 ring-indigo-500/20"
@@ -374,6 +399,41 @@ export function CreateEventForm() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/70">
+              <Upload className="h-3.5 w-3.5" />
+              <span>{uploadingCover ? t.uploadingCover : t.uploadCoverButton}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploadingCover}
+                onChange={handleCoverFile}
+                className="hidden"
+              />
+            </label>
+
+            {customCover && (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50/70 p-1.5 pr-2.5">
+                <img
+                  src={customCover}
+                  alt={t.customCoverBadge}
+                  className="h-9 w-9 rounded-lg object-cover"
+                />
+                <span className="text-xs font-bold text-indigo-800">
+                  {t.customCoverBadge}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCustomCover("")}
+                  className="rounded-full p-0.5 text-slate-500 hover:bg-white hover:text-rose-600"
+                  aria-label={t.removeUploadedCover}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

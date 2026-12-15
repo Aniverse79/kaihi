@@ -1,12 +1,27 @@
 import { NextResponse } from "next/server";
-import { isOrganizerAuthenticated } from "@/lib/auth";
+import { getCookieName, isOrganizerAuthenticated } from "@/lib/auth";
 import {
+  deleteEventById,
   getEventDTO,
   getRawEventById,
   normalizeSectionOrder,
   updateEventDetails,
 } from "@/lib/db";
 import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
+
+const MAX_CUSTOM_COVER_LENGTH = 700_000;
+
+function sanitizeCustomCover(raw: unknown): string {
+  const str = String(raw ?? "").trim();
+  if (!str) return "";
+  if (str.length > MAX_CUSTOM_COVER_LENGTH) {
+    throw new Error("IMAGE_TOO_LARGE");
+  }
+  if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(str)) {
+    throw new Error("INVALID_IMAGE");
+  }
+  return str;
+}
 
 const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
 const VALID_THEMES = new Set<EventTheme>([
@@ -94,6 +109,14 @@ export async function PATCH(
       const cv = String(body.coverIcon).toLowerCase() as EventCoverId;
       if (VALID_COVERS.has(cv)) updates.coverIcon = cv;
     }
+    if (body.customCover !== undefined) {
+      try {
+        updates.customCover = sanitizeCustomCover(body.customCover);
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "INVALID_IMAGE";
+        return NextResponse.json({ error: code }, { status: 400 });
+      }
+    }
     if (body.hideAmounts !== undefined) {
       updates.hideAmounts = Boolean(body.hideAmounts);
     }
@@ -128,6 +151,31 @@ export async function PATCH(
     return NextResponse.json({ event });
   } catch (err) {
     console.error("PATCH /api/events/[id] error:", err);
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const raw = await getRawEventById(id);
+    if (!raw) {
+      return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    }
+    const isOrganizer = await isOrganizerAuthenticated(id, raw.pin_hash);
+    if (!isOrganizer) {
+      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    }
+
+    await deleteEventById(id);
+    const response = NextResponse.json({ deleted: true });
+    response.cookies.delete(getCookieName(id));
+    return response;
+  } catch (err) {
+    console.error("DELETE /api/events/[id] error:", err);
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 }
