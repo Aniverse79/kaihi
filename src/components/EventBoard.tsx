@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Dices,
   Download,
   ExternalLink,
   Lock,
@@ -27,6 +29,7 @@ import {
   Send,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
+import { ROULETTE_DICTIONARIES } from "@/lib/rouletteI18n";
 import {
   extractFirstUrl,
   formatMoney,
@@ -407,6 +410,14 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             <Download className="h-3.5 w-3.5 text-slate-500" />
             {t.csvDownload}
           </a>
+
+          <Link
+            href={`/e/${event.id}/roulette`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-200 bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+          >
+            <Dices className="h-3.5 w-3.5" />
+            {ROULETTE_DICTIONARIES[locale].buttonLabel}
+          </Link>
 
           <button
             type="button"
