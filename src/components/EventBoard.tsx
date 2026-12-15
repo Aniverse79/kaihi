@@ -837,7 +837,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500/80">
                               {m.reportedAt && (
                                 <span>
-                                  {t.statusChoicePaid}:{" "}
+                                  {t.reportedLabel}:{" "}
                                   {formatShortDateTime(m.reportedAt, locale)}
                                 </span>
                               )}
