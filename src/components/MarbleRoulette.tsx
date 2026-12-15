@@ -140,10 +140,12 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
   const [phase, setPhase] = useState<RacePhase>("idle");
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
   const [slowMoActive, setSlowMoActive] = useState(false);
+  const [raceProgressPct, setRaceProgressPct] = useState(0);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
   const [winner, setWinner] = useState<LeaderboardItem | null>(null);
   const [showWinnerModal, setShowWinnerModal] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isCssFullscreen, setIsCssFullscreen] = useState(false);
 
   // Refs for 60fps canvas + Matter.js world
   const arenaRef = useRef<HTMLDivElement | null>(null);
@@ -162,8 +164,10 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
   const finishedCountRef = useRef<number>(0);
   const winnerTriggeredRef = useRef<boolean>(false);
   const slowMoRef = useRef<boolean>(false);
-  const cameraRef = useRef({ x: WORLD_WIDTH / 2, y: 260, zoom: 1 });
+  const cameraRef = useRef({ x: WORLD_WIDTH / 2, y: 340, zoom: 1 });
   const lastHudSyncRef = useRef<number>(0);
+
+  const effectiveFullscreen = isFullscreen || isCssFullscreen;
 
   useEffect(() => {
     rouletteAudio.setEnabled(soundEnabled);
@@ -173,14 +177,37 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
     winModeRef.current = winMode;
   }, [winMode]);
 
-  // Listen to native fullscreen exit
+  // Listen to native fullscreen changes & Escape key for CSS fullscreen fallback
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) {
+        setIsCssFullscreen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isCssFullscreen) {
+        setIsCssFullscreen(false);
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, []);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isCssFullscreen]);
+
+  // Lock body scroll during CSS fullscreen
+  useEffect(() => {
+    if (!isCssFullscreen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isCssFullscreen]);
 
   // Filtered roster display
   const visibleRoster = useMemo(() => {
@@ -250,6 +277,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
     gateOpenRef.current = false;
     slowMoRef.current = false;
     setSlowMoActive(false);
+    setRaceProgressPct(0);
   }, []);
 
   // Build preview / ready world whenever map or marble specs change while idle
@@ -262,7 +290,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       cleanupPhysics();
 
       const engine = Matter.Engine.create({
-        gravity: { x: 0, y: 1.15, scale: 0.001 },
+        gravity: { x: 0, y: 0.94, scale: 0.001 },
         positionIterations: 8,
         velocityIterations: 6,
       });
@@ -278,25 +306,25 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         ? [...specs].sort(() => Math.random() - 0.5)
         : [...specs];
 
-      const usableWidth = WALL_RIGHT - WALL_LEFT - MARBLE_RADIUS * 4;
-      const cols = Math.min(Math.max(4, Math.ceil(Math.sqrt(ordered.length * 1.6))), 12);
+      const usableWidth = WALL_RIGHT - WALL_LEFT - MARBLE_RADIUS * 4.5;
+      const cols = Math.min(Math.max(4, Math.ceil(Math.sqrt(ordered.length * 1.8))), 12);
       const colStep = cols > 1 ? usableWidth / (cols - 1) : 0;
 
       const spawned: ActiveMarble[] = ordered.map((spec, i) => {
         const col = i % cols;
         const row = Math.floor(i / cols);
-        const jitterX = (Math.random() - 0.5) * 14;
-        const jitterY = (Math.random() - 0.5) * 8;
+        const jitterX = (Math.random() - 0.5) * 18;
+        const jitterY = (Math.random() - 0.5) * 10;
         const x =
           cols > 1
-            ? WALL_LEFT + MARBLE_RADIUS * 2 + col * colStep + jitterX
+            ? WALL_LEFT + MARBLE_RADIUS * 2.25 + col * colStep + jitterX
             : WORLD_WIDTH / 2 + jitterX;
-        const y = Math.max(40, 215 - row * (MARBLE_RADIUS * 2.25) + jitterY);
+        const y = Math.max(45, 250 - row * (MARBLE_RADIUS * 2.35) + jitterY);
 
         const body = Matter.Bodies.circle(x, y, MARBLE_RADIUS, {
-          restitution: 0.52,
+          restitution: 0.54,
           friction: 0.008,
-          frictionAir: 0.0025,
+          frictionAir: 0.0038,
           density: 0.004,
           label: `marble:${spec.id}`,
         });
@@ -337,10 +365,10 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
             const dx = marbleBody.position.x - bumperBody.position.x;
             const dy = marbleBody.position.y - bumperBody.position.y;
             const len = Math.hypot(dx, dy) || 1;
-            const kick = 11.5;
+            const kick = 13.5;
             Matter.Body.setVelocity(marbleBody, {
-              x: (dx / len) * kick + (Math.random() - 0.5) * 2,
-              y: (dy / len) * kick - 1.5,
+              x: (dx / len) * kick + (Math.random() - 0.5) * 2.5,
+              y: (dy / len) * kick - 2.0,
             });
             rouletteAudio.playBumperBounce();
           } else if (
@@ -363,7 +391,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       engineRef.current = engine;
       courseRef.current = course;
       marblesRef.current = spawned;
-      cameraRef.current = { x: WORLD_WIDTH / 2, y: 280, zoom: 1 };
+      cameraRef.current = { x: WORLD_WIDTH / 2, y: 340, zoom: 1 };
 
       setLeaderboard(
         spawned.map((m, i) => ({
@@ -388,15 +416,15 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
   // Spawn celebratory confetti burst
   const spawnConfetti = useCallback((cx: number, cy: number) => {
     const items: ConfettiParticle[] = [];
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 160; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 3 + Math.random() * 11;
+      const speed = 4 + Math.random() * 14;
       items.push({
         x: cx,
         y: cy,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 6,
-        size: 5 + Math.random() * 6,
+        vy: Math.sin(angle) * speed - 8,
+        size: 7 + Math.random() * 8,
         color: MARBLE_PALETTE[i % MARBLE_PALETTE.length],
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 0.25,
@@ -446,18 +474,23 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       if (kind === "gate" && gateOpenRef.current) return;
 
       if (kind === "peg") {
-        const r = body.circleRadius || 10;
+        const r = body.circleRadius || 13;
         ctx.save();
         ctx.beginPath();
         ctx.arc(body.position.x, body.position.y, r, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.strokeStyle = "rgba(255,255,255,0.45)";
         ctx.stroke();
-        // tiny metallic shine
         ctx.beginPath();
-        ctx.arc(body.position.x - r * 0.28, body.position.y - r * 0.28, r * 0.28, 0, Math.PI * 2);
+        ctx.arc(
+          body.position.x - r * 0.28,
+          body.position.y - r * 0.28,
+          r * 0.28,
+          0,
+          Math.PI * 2
+        );
         ctx.fillStyle = "rgba(255,255,255,0.55)";
         ctx.fill();
         ctx.restore();
@@ -465,21 +498,21 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       }
 
       if (kind === "bumper") {
-        const r = body.circleRadius || 28;
+        const r = body.circleRadius || 38;
         const flashAt = bumperFlashRef.current.get(body.id) || 0;
         const flashProgress = Math.max(0, 1 - (nowMs - flashAt) / 220);
         const drawR = r * (1 + flashProgress * 0.16);
 
         ctx.save();
         ctx.shadowColor = color;
-        ctx.shadowBlur = 14 + flashProgress * 22;
+        ctx.shadowBlur = 16 + flashProgress * 24;
         ctx.beginPath();
         ctx.arc(body.position.x, body.position.y, drawR, 0, Math.PI * 2);
         ctx.fillStyle = flashProgress > 0.2 ? "#ffffff" : color;
         ctx.fill();
 
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = flashProgress > 0.2 ? color : "rgba(255,255,255,0.75)";
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = flashProgress > 0.2 ? color : "rgba(255,255,255,0.8)";
         ctx.stroke();
 
         ctx.shadowBlur = 0;
@@ -496,7 +529,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       ctx.save();
       if (kind === "spinner") {
         ctx.shadowColor = color;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 14;
       }
       for (const part of parts) {
         const verts = part.vertices;
@@ -513,35 +546,35 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         } else if (kind === "gate") {
           ctx.fillStyle = "#f59e0b";
           ctx.fill();
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           ctx.strokeStyle = "#fef3c7";
           ctx.stroke();
         } else {
           ctx.fillStyle = color;
           ctx.fill();
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = "rgba(255,255,255,0.35)";
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(255,255,255,0.38)";
           ctx.stroke();
         }
       }
       if (kind === "spinner") {
         ctx.shadowBlur = 0;
         ctx.beginPath();
-        ctx.arc(body.position.x, body.position.y, 7, 0, Math.PI * 2);
+        ctx.arc(body.position.x, body.position.y, 9, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
       }
       ctx.restore();
     };
 
-    const drawMarble = (m: ActiveMarble, isTargetLeader: boolean) => {
+    const drawMarbleBody = (m: ActiveMarble, isTargetLeader: boolean) => {
       const { x, y } = m.body.position;
 
       // Motion trail
       if (m.trail.length > 1) {
         for (let i = 0; i < m.trail.length - 1; i++) {
           const alpha = ((i + 1) / m.trail.length) * 0.28;
-          const radius = MARBLE_RADIUS * (0.35 + (i / m.trail.length) * 0.55);
+          const radius = MARBLE_RADIUS * (0.38 + (i / m.trail.length) * 0.52);
           ctx.beginPath();
           ctx.arc(m.trail[i].x, m.trail[i].y, radius, 0, Math.PI * 2);
           ctx.fillStyle = m.color;
@@ -551,11 +584,11 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         ctx.globalAlpha = 1;
       }
 
-      // Glossy 3D sphere look
+      // Glossy 3D sphere
       ctx.save();
       if (isTargetLeader) {
-        ctx.shadowColor = m.color;
-        ctx.shadowBlur = 16;
+        ctx.shadowColor = "#fde047";
+        ctx.shadowBlur = 22;
       }
       const grad = ctx.createRadialGradient(
         x - MARBLE_RADIUS * 0.35,
@@ -573,41 +606,70 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       ctx.arc(x, y, MARBLE_RADIUS, 0, Math.PI * 2);
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.lineWidth = isTargetLeader ? 3 : 2;
-      ctx.strokeStyle = isTargetLeader ? "#fde047" : "rgba(255,255,255,0.85)";
+      ctx.lineWidth = isTargetLeader ? 4 : 2.5;
+      ctx.strokeStyle = isTargetLeader ? "#fde047" : "rgba(255,255,255,0.9)";
       ctx.stroke();
 
-      // Subtle inner initial
+      // Big crisp center initials
       ctx.shadowBlur = 0;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.font =
+        '800 16px "Inter", "Hiragino Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(m.name.slice(0, 2), x, y + 0.5);
+      ctx.fillText(m.name.slice(0, 2), x, y + 1);
       ctx.restore();
+    };
 
-      // Crisp floating name tag pill above marble
+    // Draw all name tags on a separate pass ABOVE all marbles so names are never hidden behind another marble!
+    const drawMarbleLabel = (m: ActiveMarble, isTargetLeader: boolean) => {
+      const { x, y } = m.body.position;
       ctx.save();
-      const label = m.name.length > 12 ? m.name.slice(0, 11) + "…" : m.name;
-      ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+      const label = m.name.length > 16 ? m.name.slice(0, 15) + "…" : m.name;
+      ctx.font =
+        '800 22px "Inter", "Hiragino Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
       const textW = ctx.measureText(label).width;
-      const pillW = textW + 14;
-      const pillH = 20;
+      const pillW = Math.max(66, textW + 24);
+      const pillH = 34;
+      const pointerH = 7;
       const pillX = x - pillW / 2;
-      const pillY = y - MARBLE_RADIUS - pillH - 5;
+      const pillY = y - MARBLE_RADIUS - pillH - pointerH - 4;
 
-      ctx.fillStyle = isTargetLeader ? "rgba(250, 204, 21, 0.95)" : "rgba(15, 23, 42, 0.82)";
+      // Subtle shadow for instant contrast over bright obstacles
+      ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+
+      // Speech-bubble pill
+      ctx.fillStyle = isTargetLeader
+        ? "rgba(250, 204, 21, 0.98)"
+        : "rgba(2, 6, 23, 0.92)";
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+      ctx.roundRect(pillX, pillY, pillW, pillH, 12);
       ctx.fill();
-      ctx.lineWidth = 1.2;
+
+      // Small downward pointer triangle
+      ctx.beginPath();
+      ctx.moveTo(x - 6, pillY + pillH - 1);
+      ctx.lineTo(x + 6, pillY + pillH - 1);
+      ctx.lineTo(x, pillY + pillH + pointerH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing border matching marble color
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = isTargetLeader ? 3 : 2.5;
       ctx.strokeStyle = isTargetLeader ? "#fef08a" : m.color;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 12);
       ctx.stroke();
 
-      ctx.fillStyle = isTargetLeader ? "#0f172a" : "#f8fafc";
+      // Crisp high-contrast text
+      ctx.fillStyle = isTargetLeader ? "#0f172a" : "#ffffff";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, x, pillY + pillH / 2 + 0.5);
+      ctx.fillText(label, x, pillY + pillH / 2 + 1);
       ctx.restore();
     };
 
@@ -628,7 +690,6 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       const unfinished = marbles.filter((m) => m.finishedRank === null);
 
       if (curPhase === "racing" || curPhase === "finished") {
-        // Sort unfinished by descending Y (leader first)
         const byLead = [...unfinished].sort(
           (a, b) => b.body.position.y - a.body.position.y
         );
@@ -640,14 +701,14 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           focusMarble = isLastMode ? byLead[byLead.length - 1] : byLead[0];
         }
 
-        // Dramatic slow-mo when the decisive marble is approaching the finish line
+        // Dramatic slow-mo when the decisive marble approaches the finish line
         const decisiveApproaching =
           curPhase === "racing" &&
           !winnerTriggeredRef.current &&
           finishedCountRef.current === targetRank - 1 &&
           byLead.length > 0 &&
-          byLead[0].body.position.y >= course.finishY - 270 &&
-          byLead[0].body.position.y < course.finishY + 20;
+          byLead[0].body.position.y >= course.finishY - 360 &&
+          byLead[0].body.position.y < course.finishY + 25;
 
         if (decisiveApproaching) {
           timeScale = 0.28;
@@ -685,12 +746,12 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
 
           if (m.finishedRank === null && curPhase === "racing") {
             // Anti-stuck rescue
-            if (speed < 0.55) {
+            if (speed < 0.6) {
               m.stuckTicks += 1;
-              if (m.stuckTicks > 75) {
+              if (m.stuckTicks > 72) {
                 Matter.Body.setVelocity(m.body, {
-                  x: (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 2),
-                  y: -2.4,
+                  x: (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 2.5),
+                  y: -2.8,
                 });
                 m.stuckTicks = 0;
               }
@@ -711,6 +772,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
                 phaseRef.current = "finished";
                 setPhase("finished");
                 setSlowMoActive(false);
+                setRaceProgressPct(100);
                 rouletteAudio.playWinnerFanfare();
                 spawnConfetti(pos.x, pos.y);
 
@@ -724,7 +786,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
                 setWinner(winItem);
                 window.setTimeout(() => {
                   setShowWinnerModal(true);
-                }, 850);
+                }, 900);
               } else {
                 rouletteAudio.playFinishTick();
               }
@@ -732,19 +794,17 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           }
         }
       } else if (curPhase === "countdown") {
-        // Gentle idle physics inside hopper while countdown ticks
         for (const s of course.spinners) {
           Matter.Body.rotate(s.body, s.speed * 0.6);
         }
         Matter.Engine.update(engine, 1000 / 60);
       } else {
-        // Idle preview: gently rotate spinners so the course feels alive
         for (const s of course.spinners) {
           Matter.Body.rotate(s.body, s.speed * 0.45);
         }
       }
 
-      // Sync live leaderboard to React ~8 times/sec
+      // Sync live leaderboard & progress % ~8 times/sec
       if (nowMs - lastHudSyncRef.current > 120 && marbles.length > 0) {
         lastHudSyncRef.current = nowMs;
         const sorted = [...marbles].sort((a, b) => {
@@ -764,26 +824,39 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
             finished: m.finishedRank !== null,
           }))
         );
+        if (curPhase === "racing" && focusMarble) {
+          const pct = Math.max(
+            0,
+            Math.min(
+              99,
+              Math.round(((focusMarble.body.position.y - 250) / (course.finishY - 250)) * 100)
+            )
+          );
+          setRaceProgressPct(pct);
+        }
       }
 
       // Camera target
       const cam = cameraRef.current;
       let targetCamX = WORLD_WIDTH / 2;
-      let targetCamY = 300;
+      let targetCamY = 360;
       let targetZoom = 1;
 
       if (curPhase === "racing" && focusMarble) {
-        targetCamY = Math.max(260, Math.min(course.finishY - 40, focusMarble.body.position.y + 70));
+        targetCamY = Math.max(
+          300,
+          Math.min(course.finishY - 40, focusMarble.body.position.y + 80)
+        );
         if (slowMoRef.current) {
           targetCamX = focusMarble.body.position.x;
-          targetZoom = 1.48;
+          targetZoom = 1.42;
         }
       } else if (curPhase === "finished") {
         const winMarble = marbles.find((m) => m.finishedRank === targetRankRef.current);
         if (winMarble) {
           targetCamX = winMarble.body.position.x;
           targetCamY = winMarble.body.position.y;
-          targetZoom = 1.42;
+          targetZoom = 1.38;
         }
       }
 
@@ -795,15 +868,17 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       const cw = canvas.width;
       const ch = canvas.height;
 
-      // Sleek dark arcade arena backdrop
       const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
       bgGrad.addColorStop(0, "#0b1120");
       bgGrad.addColorStop(1, "#111c36");
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Fit WORLD_WIDTH cleanly into canvas with zoom
-      const baseScale = Math.min(cw / WORLD_WIDTH, ch / 920);
+      // Landscape-optimized framing: fills wide horizontal screens cleanly so marbles & labels stay BIG
+      const isLandscapeCanvas = cw > ch;
+      const baseScale = isLandscapeCanvas
+        ? Math.min(cw / (WORLD_WIDTH * 1.02), ch / 760)
+        : cw / (WORLD_WIDTH * 1.03);
       const scale = baseScale * cam.zoom;
 
       ctx.save();
@@ -811,24 +886,43 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       ctx.scale(scale, scale);
       ctx.translate(-cam.x, -cam.y);
 
-      // Subtle vertical guide grid inside arena
+      // Subtle arena grid + depth milestone markers every 1000px
       ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
-      ctx.lineWidth = 1;
-      for (let gx = WALL_LEFT + 80; gx < WALL_RIGHT; gx += 80) {
+      ctx.lineWidth = 1.5;
+      for (let gx = WALL_LEFT + 100; gx < WALL_RIGHT; gx += 100) {
         ctx.beginPath();
         ctx.moveTo(gx, 0);
         ctx.lineTo(gx, course.worldHeight);
         ctx.stroke();
       }
-      for (let gy = 200; gy < course.worldHeight; gy += 200) {
+      for (let gy = 250; gy < course.worldHeight; gy += 250) {
         ctx.beginPath();
         ctx.moveTo(WALL_LEFT, gy);
         ctx.lineTo(WALL_RIGHT, gy);
         ctx.stroke();
       }
 
+      // Milestone depth lines (25%, 50%, 75%) so the long course feels exciting!
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const my = Math.round(310 + (course.finishY - 310) * frac);
+        ctx.save();
+        ctx.setLineDash([14, 10]);
+        ctx.strokeStyle = "rgba(99, 102, 241, 0.35)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(WALL_LEFT, my);
+        ctx.lineTo(WALL_RIGHT, my);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(165, 180, 252, 0.55)";
+        ctx.font = "800 22px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`${Math.round(frac * 100)}%`, WALL_LEFT + 18, my - 10);
+        ctx.restore();
+      }
+
       // Checkered Finish Line Banner
-      const sq = 22;
+      const sq = 28;
       const colsCheck = Math.ceil((WALL_RIGHT - WALL_LEFT) / sq);
       for (let r = 0; r < 2; r++) {
         for (let c = 0; c < colsCheck; c++) {
@@ -836,8 +930,8 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           ctx.fillRect(WALL_LEFT + c * sq, course.finishY + r * sq, sq, sq);
         }
       }
-      ctx.fillStyle = "rgba(74, 222, 128, 0.2)";
-      ctx.fillRect(WALL_LEFT, course.finishY - 12, WALL_RIGHT - WALL_LEFT, 12);
+      ctx.fillStyle = "rgba(74, 222, 128, 0.24)";
+      ctx.fillRect(WALL_LEFT, course.finishY - 16, WALL_RIGHT - WALL_LEFT, 16);
 
       // Draw all static obstacles & spinners
       for (const b of course.staticBodies) {
@@ -848,21 +942,30 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         drawBody(s.body, nowMs);
       }
 
-      // Draw marbles
+      // Pass 1: Draw all marble bodies
       for (const m of marbles) {
         const isFocus = focusMarble?.id === m.id && curPhase === "racing";
-        drawMarble(m, isFocus);
+        drawMarbleBody(m, isFocus);
       }
 
-      // Draw & step confetti particles in world space
+      // Pass 2: Draw all big name labels on top (focus marble last so it's always topmost)
+      for (const m of marbles) {
+        if (focusMarble?.id === m.id && curPhase === "racing") continue;
+        drawMarbleLabel(m, false);
+      }
+      if (focusMarble && curPhase === "racing") {
+        drawMarbleLabel(focusMarble, true);
+      }
+
+      // Draw & step confetti particles
       const confetti = confettiRef.current;
       for (let i = confetti.length - 1; i >= 0; i--) {
         const p = confetti[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.22;
+        p.vy += 0.24;
         p.rot += p.vrot;
-        p.life -= 0.01;
+        p.life -= 0.009;
         if (p.life <= 0) {
           confetti.splice(i, 1);
           continue;
@@ -880,13 +983,14 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
 
       // Left-edge vertical Minimap Progress Track (screen space)
       if (marbles.length > 0) {
-        const trackX = 16 * (cw / (canvas.clientWidth || 1));
+        const pxScale = cw / (canvas.clientWidth || 1);
+        const trackX = 16 * pxScale;
         const trackTop = ch * 0.14;
         const trackH = ch * 0.72;
-        const trackW = 6 * (cw / (canvas.clientWidth || 1));
+        const trackW = 7 * pxScale;
 
         ctx.save();
-        ctx.fillStyle = "rgba(255,255,255,0.14)";
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
         ctx.beginPath();
         ctx.roundRect(trackX, trackTop, trackW, trackH, 999);
         ctx.fill();
@@ -895,10 +999,10 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           const ratio = Math.max(0, Math.min(1, m.body.position.y / course.finishY));
           const py = trackTop + ratio * trackH;
           ctx.beginPath();
-          ctx.arc(trackX + trackW / 2, py, trackW * 0.85, 0, Math.PI * 2);
+          ctx.arc(trackX + trackW / 2, py, trackW * 0.9, 0, Math.PI * 2);
           ctx.fillStyle = m.color;
           ctx.fill();
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.5 * pxScale;
           ctx.strokeStyle = "#ffffff";
           ctx.stroke();
         }
@@ -926,6 +1030,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
     if (activeMarbleSpecs.length < 2) return;
     setShowWinnerModal(false);
     setWinner(null);
+    setRaceProgressPct(0);
     setupWorld(activeMarbleSpecs, mapId, true);
 
     phaseRef.current = "countdown";
@@ -943,7 +1048,6 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           setCountdownNum(0);
           rouletteAudio.playCountdown(0);
 
-          // Open starting gate!
           if (engineRef.current && courseRef.current) {
             Matter.Composite.remove(
               engineRef.current.world,
@@ -966,6 +1070,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
     setShowWinnerModal(false);
     setWinner(null);
     setCountdownNum(null);
+    setRaceProgressPct(0);
     phaseRef.current = "idle";
     setPhase("idle");
     setupWorld(activeMarbleSpecs, mapId, false);
@@ -976,8 +1081,8 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
     for (const m of marblesRef.current) {
       if (m.finishedRank !== null) continue;
       Matter.Body.setVelocity(m.body, {
-        x: m.body.velocity.x + (Math.random() - 0.5) * 9,
-        y: m.body.velocity.y - (3.5 + Math.random() * 4.5),
+        x: m.body.velocity.x + (Math.random() - 0.5) * 11,
+        y: m.body.velocity.y - (4.0 + Math.random() * 5.0),
       });
     }
     rouletteAudio.playBumperBounce();
@@ -986,15 +1091,38 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
   const toggleFullscreen = async () => {
     const el = arenaRef.current;
     if (!el) return;
-    try {
-      if (!document.fullscreenElement) {
-        await el.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+
+    if (effectiveFullscreen) {
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // ignore
+        }
       }
-    } catch {
-      // ignore unsupported fullscreen
+      setIsCssFullscreen(false);
+      return;
     }
+
+    // Try native Fullscreen API first (Desktop Chrome/Edge/Firefox + Android Chrome)
+    if (typeof el.requestFullscreen === "function") {
+      try {
+        await el.requestFullscreen();
+        // Best-effort landscape orientation lock on mobile browsers that support it
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (o: string) => Promise<void>;
+        };
+        if (orientation?.lock) {
+          orientation.lock("landscape").catch(() => {});
+        }
+        return;
+      } catch {
+        // Fallback to CSS viewport fullscreen below
+      }
+    }
+
+    // Fallback for iOS Safari / browsers where div.requestFullscreen is unavailable
+    setIsCssFullscreen(true);
   };
 
   // Roster actions
@@ -1061,7 +1189,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
       : rt.winnerSubtitleCustom(effectiveTargetRank);
 
   return (
-    <div className="space-y-4">
+    <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-[1440px] -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-xs sm:px-5">
         <div className="min-w-0">
@@ -1113,38 +1241,42 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
           >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5 text-indigo-600" />
+            {effectiveFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
             ) : (
-              <Maximize2 className="h-3.5 w-3.5 text-indigo-600" />
+              <Maximize2 className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">
-              {isFullscreen ? rt.exitFullscreen : rt.fullscreen}
+            <span>
+              {effectiveFullscreen ? rt.exitFullscreen : rt.fullscreen}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Arena Stage (Full-width interactive canvas + HUD) */}
+      {/* Arena Stage (Widescreen + Universal Native/CSS Fullscreen) */}
       <div
         ref={arenaRef}
-        className={`relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-xl ${
-          isFullscreen ? "h-screen w-screen rounded-none border-none" : "h-[66vh] min-h-[460px] max-h-[760px]"
+        className={`overflow-hidden bg-slate-950 shadow-xl ${
+          isCssFullscreen
+            ? "fixed inset-0 z-50 h-[100dvh] w-[100vw] rounded-none border-none"
+            : isFullscreen
+            ? "relative h-screen w-screen rounded-none border-none"
+            : "relative h-[72vh] min-h-[500px] max-h-[820px] rounded-3xl border border-slate-800"
         }`}
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
 
-        {/* Top-Left Live Status + Controls Overlay */}
-        <div className="pointer-events-none absolute left-4 top-3 z-10 flex flex-wrap items-center gap-2">
-          <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1 text-xs font-bold text-white ring-1 ring-white/15 backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+        {/* Top-Left Live Status + Progress Overlay */}
+        <div className="pointer-events-none absolute left-6 top-3.5 z-10 flex flex-wrap items-center gap-2">
+          <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3.5 py-1.5 text-xs font-bold text-white ring-1 ring-white/15 backdrop-blur-sm sm:text-sm">
+            <Sparkles className="h-4 w-4 text-amber-400" />
             {rt.maps[mapId].name}
           </span>
 
-          <span className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-indigo-600/90 px-3 py-1 text-xs font-bold text-white shadow-xs backdrop-blur-sm">
-            <Trophy className="h-3.5 w-3.5 text-amber-300" />
+          <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-indigo-600/95 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs backdrop-blur-sm sm:text-sm">
+            <Trophy className="h-4 w-4 text-amber-300" />
             {winMode === "first"
               ? rt.winFirst
               : winMode === "last"
@@ -1152,56 +1284,62 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
               : `${effectiveTargetRank}${rt.winRankSuffix}`}
           </span>
 
+          {(phase === "racing" || phase === "finished") && (
+            <span className="rounded-full bg-slate-900/85 px-3 py-1.5 text-xs font-extrabold text-emerald-300 tabular-nums ring-1 ring-emerald-400/30 backdrop-blur-sm sm:text-sm">
+              {raceProgressPct}%
+            </span>
+          )}
+
           {slowMoActive && (
-            <span className="animate-pulse rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold text-white shadow-md">
+            <span className="animate-pulse rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-md sm:text-sm">
               ⚡ {rt.slowMoBadge}
             </span>
           )}
         </div>
 
-        {/* Top-Right Live Leaderboard Overlay */}
+        {/* Top-Right Live Leaderboard Overlay (Bigger, readable on TV/Laptop) */}
         {leaderboard.length > 0 && (
-          <div className="absolute right-3 top-3 z-10 w-40 rounded-2xl bg-slate-900/75 p-2.5 text-white ring-1 ring-white/15 backdrop-blur-md sm:w-48">
-            <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-300">
+          <div className="absolute right-3.5 top-3.5 z-10 w-48 rounded-2xl bg-slate-900/80 p-3 text-white ring-1 ring-white/15 backdrop-blur-md sm:w-60">
+            <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-300">
               <span>{rt.leaderboardTitle}</span>
               <span className="tabular-nums text-indigo-300">
                 {leaderboard.length}
               </span>
             </div>
-            <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
-              {leaderboard.slice(0, 10).map((item) => {
+            <div className="max-h-64 space-y-1.5 overflow-y-auto pr-0.5">
+              {leaderboard.slice(0, 12).map((item) => {
                 const isTarget = item.rank === effectiveTargetRank;
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-1.5 rounded-lg px-1.5 py-1 text-xs ${
+                    className={`flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-xs sm:text-sm ${
                       isTarget
-                        ? "bg-amber-400/25 ring-1 ring-amber-400/60"
+                        ? "bg-amber-400/25 ring-1 ring-amber-400/70"
                         : "bg-white/5"
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className={`w-4 shrink-0 text-center text-[10px] font-extrabold tabular-nums ${
+                        className={`w-5 shrink-0 text-center text-xs font-extrabold tabular-nums ${
                           isTarget ? "text-amber-300" : "text-slate-400"
                         }`}
                       >
                         {item.rank}
                       </span>
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/60"
+                        className="h-3 w-3 shrink-0 rounded-full ring-1 ring-white/70"
                         style={{ backgroundColor: item.color }}
                       />
-                      <span className="truncate font-semibold text-slate-100">
+                      <span className="truncate font-bold text-white">
                         {item.name}
                       </span>
                     </div>
                     {item.finished ? (
-                      <span className="shrink-0 rounded bg-emerald-500/80 px-1 py-0.2 text-[9px] font-extrabold text-white">
+                      <span className="shrink-0 rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                         {rt.finishedTag}
                       </span>
                     ) : isTarget ? (
-                      <span className="shrink-0 rounded bg-amber-400 px-1 py-0.2 text-[9px] font-extrabold text-slate-950">
+                      <span className="shrink-0 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
                         {rt.targetRankTag}
                       </span>
                     ) : null}
@@ -1215,7 +1353,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
         {/* Center Countdown Overlay */}
         {countdownNum !== null && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-slate-950/35 backdrop-blur-[1px]">
-            <div className="animate-bounce text-7xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(99,102,241,0.85)] sm:text-8xl">
+            <div className="animate-bounce text-8xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(99,102,241,0.85)] sm:text-9xl">
               {countdownNum === 0 ? "GO!" : countdownNum}
             </div>
           </div>
@@ -1228,11 +1366,11 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
               type="button"
               disabled={totalMarbles < 2}
               onClick={startRace}
-              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-indigo-600/40 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-7 py-3.5 text-base font-extrabold text-white shadow-lg shadow-indigo-600/40 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Play className="h-4 w-4 fill-current" />
+              <Play className="h-5 w-5 fill-current" />
               {rt.startRace}
-              <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs tabular-nums">
+              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs tabular-nums">
                 {totalMarbles}
               </span>
             </button>
@@ -1243,7 +1381,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
               <button
                 type="button"
                 onClick={shakeMarbles}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-400 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-500 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-400 active:scale-95"
               >
                 <Zap className="h-4 w-4 fill-current" />
                 {rt.shakeButton}
@@ -1251,9 +1389,9 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
               <button
                 type="button"
                 onClick={resetRace}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-800/90 px-4 py-2.5 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-slate-700"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-800/90 px-4 py-3 text-sm font-bold text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-slate-700"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-4 w-4" />
                 {rt.stopReset}
               </button>
             </>
@@ -1263,23 +1401,31 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
             <button
               type="button"
               onClick={startRace}
-              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-indigo-500"
+              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-indigo-500"
             >
               <Play className="h-4 w-4 fill-current" />
               {rt.restartRace}
             </button>
           )}
 
-          {isFullscreen && (
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              className="inline-flex items-center gap-1 rounded-2xl bg-slate-900/80 px-3.5 py-2.5 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-slate-800"
-            >
-              <Minimize2 className="h-3.5 w-3.5" />
-              {rt.exitFullscreen}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900/85 px-4 py-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-slate-800 sm:text-sm"
+            title={effectiveFullscreen ? rt.exitFullscreen : rt.fullscreen}
+          >
+            {effectiveFullscreen ? (
+              <>
+                <Minimize2 className="h-4 w-4" />
+                <span>{rt.exitFullscreen}</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-4 w-4" />
+                <span className="hidden sm:inline">{rt.fullscreen}</span>
+              </>
+            )}
+          </button>
         </div>
 
         {/* Winner Celebration Modal inside Arena (works in Fullscreen too!) */}
@@ -1297,7 +1443,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
                   className="h-5 w-5 rounded-full shadow-xs ring-2 ring-white"
                   style={{ backgroundColor: winner.color }}
                 />
-                <span className="text-2xl font-black tracking-tight text-slate-900">
+                <span className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
                   {winner.name}
                 </span>
               </div>
@@ -1310,11 +1456,11 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
                 <div className="mb-2 text-[11px] font-bold text-slate-500">
                   {rt.finalStandings}
                 </div>
-                <div className="max-h-36 space-y-1 overflow-y-auto">
+                <div className="max-h-40 space-y-1 overflow-y-auto">
                   {leaderboard.map((row) => (
                     <div
                       key={row.id}
-                      className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs ${
+                      className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-sm ${
                         row.id === winner.id
                           ? "bg-[#edfbe0] font-bold text-[#1e5c15] ring-1 ring-[#b5e48c]"
                           : "bg-white text-slate-700"
@@ -1325,7 +1471,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
                           {row.rank}
                         </span>
                         <span
-                          className="h-2.5 w-2.5 rounded-full"
+                          className="h-3 w-3 rounded-full"
                           style={{ backgroundColor: row.color }}
                         />
                         <span>{row.name}</span>
@@ -1538,7 +1684,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
           </div>
 
           {/* Participant Chips with ×N weight stepper */}
-          <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+          <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
             {visibleRoster.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
                 {rt.noMembersInFilter}
