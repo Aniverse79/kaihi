@@ -61,6 +61,11 @@ export interface Dictionary {
   removeUploadedCover: string;
   customCoverBadge: string;
   errImageUpload: string;
+  cropModalTitle: string;
+  cropModalDesc: string;
+  cropZoomLabel: string;
+  cropReset: string;
+  cropApply: string;
   deleteEventButton: string;
   deletingEvent: string;
   deleteEventDesc: string;
@@ -257,6 +262,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     removeUploadedCover: "画像を削除",
     customCoverBadge: "カスタム画像",
     errImageUpload: "画像の読み込みに失敗しました。別の画像をお試しください。",
+    cropModalTitle: "画像の範囲を指定",
+    cropModalDesc: "ドラッグで位置を調整し、スライダーで拡大・縮小できます。",
+    cropZoomLabel: "拡大・縮小",
+    cropReset: "リセット",
+    cropApply: "この範囲で設定する",
     deleteEventButton: "このイベントを完全に削除する",
     deletingEvent: "削除中...",
     deleteEventDesc: "イベントを削除すると、参加者データとアップロード画像もすべて完全に削除されます。",
@@ -467,6 +477,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     removeUploadedCover: "업로드 이미지 제거",
     customCoverBadge: "직접 업로드",
     errImageUpload: "이미지를 불러오지 못했습니다. 다른 이미지를 선택해 주세요.",
+    cropModalTitle: "이미지 표시 범위 지정",
+    cropModalDesc: "이미지를 드래그해 위치를 맞추고 슬라이더로 확대·축소할 수 있습니다.",
+    cropZoomLabel: "확대 / 축소",
+    cropReset: "초기화",
+    cropApply: "이 범위로 적용하기",
     deleteEventButton: "이 이벤트 완전 삭제하기",
     deletingEvent: "삭제 중...",
     deleteEventDesc: "이벤트를 삭제하면 참여자 명단과 업로드된 커버 이미지 데이터도 함께 영구 삭제됩니다.",
@@ -677,6 +692,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     removeUploadedCover: "Remove Image",
     customCoverBadge: "Custom",
     errImageUpload: "Could not process image. Please try another photo.",
+    cropModalTitle: "Adjust Image Crop",
+    cropModalDesc: "Drag to reposition and use the slider to zoom in or out.",
+    cropZoomLabel: "Zoom",
+    cropReset: "Reset",
+    cropApply: "Apply Crop",
     deleteEventButton: "Permanently Delete Event",
     deletingEvent: "Deleting...",
     deleteEventDesc: "Deleting this event permanently removes all participant data and any uploaded cover image.",

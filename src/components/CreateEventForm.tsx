@@ -19,8 +19,8 @@ import {
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
+import { CoverCropModal } from "./CoverCropModal";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
-import { compressCoverImage } from "@/lib/imageUpload";
 import { formatMoney } from "@/lib/i18n";
 import { saveRecentEvent } from "@/lib/recent";
 import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
@@ -48,7 +48,7 @@ export function CreateEventForm() {
   const [description, setDescription] = useState("");
   const [coverIcon, setCoverIcon] = useState<EventCoverId>("bonenkai");
   const [customCover, setCustomCover] = useState("");
-  const [uploadingCover, setUploadingCover] = useState(false);
+  const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [theme, setTheme] = useState<EventTheme>("default");
   const [hideAmounts, setHideAmounts] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
@@ -148,20 +148,12 @@ export function CreateEventForm() {
     [validMembers]
   );
 
-  const handleCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setError(null);
-    setUploadingCover(true);
-    try {
-      const dataUrl = await compressCoverImage(file);
-      setCustomCover(dataUrl);
-    } catch {
-      setError(t.errImageUpload);
-    } finally {
-      setUploadingCover(false);
-    }
+    setPendingCoverFile(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -404,11 +396,10 @@ export function CreateEventForm() {
           <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/70">
               <Upload className="h-3.5 w-3.5" />
-              <span>{uploadingCover ? t.uploadingCover : t.uploadCoverButton}</span>
+              <span>{t.uploadCoverButton}</span>
               <input
                 type="file"
                 accept="image/*"
-                disabled={uploadingCover}
                 onChange={handleCoverFile}
                 className="hidden"
               />
@@ -819,6 +810,15 @@ export function CreateEventForm() {
         <span>{submitting ? t.creatingButton : t.createSubmitButton}</span>
         {!submitting && <ArrowRight className="h-4 w-4" />}
       </button>
+
+      <CoverCropModal
+        file={pendingCoverFile}
+        onCancel={() => setPendingCoverFile(null)}
+        onConfirm={(dataUrl) => {
+          setCustomCover(dataUrl);
+          setPendingCoverFile(null);
+        }}
+      />
     </form>
   );
 }

@@ -39,8 +39,8 @@ import {
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { EVENT_THEMES, EventBackdrop, THEME_LIST } from "./EventBackdrop";
+import { CoverCropModal } from "./CoverCropModal";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
-import { compressCoverImage } from "@/lib/imageUpload";
 import {
   extractFirstUrl,
   formatEventDateWithWeekday,
@@ -80,7 +80,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [savingOption, setSavingOption] = useState(false);
-  const [uploadingCover, setUploadingCover] = useState(false);
+  const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [deletingEvent, setDeletingEvent] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<number | null>(null);
@@ -215,22 +215,19 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     );
   };
 
-  const handleUploadCustomCover = async (
+  const handleUploadCustomCover = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setCoverUploadError(null);
-    setUploadingCover(true);
-    try {
-      const dataUrl = await compressCoverImage(file);
-      await patchEventOption({ customCover: dataUrl }, { customCover: dataUrl });
-    } catch {
-      setCoverUploadError(t.errImageUpload);
-    } finally {
-      setUploadingCover(false);
-    }
+    setPendingCoverFile(file);
+  };
+
+  const handleConfirmCroppedCover = async (dataUrl: string) => {
+    setPendingCoverFile(null);
+    await patchEventOption({ customCover: dataUrl }, { customCover: dataUrl });
   };
 
   const handleClearCustomCover = () => {
@@ -1644,7 +1641,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                       <button
                         key={cid}
                         type="button"
-                        disabled={savingOption || uploadingCover}
+                        disabled={savingOption}
                         onClick={() => handleSelectCover(cid)}
                         className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[10px] font-semibold transition disabled:opacity-60 ${
                           active
@@ -1674,13 +1671,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/80">
                     <Upload className="h-3.5 w-3.5" />
-                    <span>
-                      {uploadingCover ? t.uploadingCover : t.uploadCoverButton}
-                    </span>
+                    <span>{t.uploadCoverButton}</span>
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={savingOption || uploadingCover}
+                      disabled={savingOption}
                       onChange={handleUploadCustomCover}
                       className="hidden"
                     />
@@ -1897,6 +1892,12 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
           event={event}
           onClose={() => setEditEventOpen(false)}
           onUpdated={(updated) => setEvent(updated)}
+        />
+
+        <CoverCropModal
+          file={pendingCoverFile}
+          onCancel={() => setPendingCoverFile(null)}
+          onConfirm={handleConfirmCroppedCover}
         />
       </div>
     </>

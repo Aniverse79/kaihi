@@ -17,8 +17,8 @@ import {
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
+import { CoverCropModal } from "./CoverCropModal";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
-import { compressCoverImage } from "@/lib/imageUpload";
 import { formatMoney } from "@/lib/i18n";
 import type {
   CurrencyCode,
@@ -788,7 +788,7 @@ export function EditEventModal({
   const [description, setDescription] = useState(event.description);
   const [coverIcon, setCoverIcon] = useState<EventCoverId>(event.coverIcon);
   const [customCover, setCustomCover] = useState(event.customCover);
-  const [uploadingCover, setUploadingCover] = useState(false);
+  const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [theme, setTheme] = useState<EventTheme>(event.theme);
   const [hideAmounts, setHideAmounts] = useState(event.hideAmounts);
   const [currency, setCurrency] = useState<CurrencyCode>(event.currency);
@@ -983,25 +983,16 @@ export function EditEventModal({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100/70">
               <Upload className="h-3.5 w-3.5" />
-              <span>{uploadingCover ? t.uploadingCover : t.uploadCoverButton}</span>
+              <span>{t.uploadCoverButton}</span>
               <input
                 type="file"
                 accept="image/*"
-                disabled={uploadingCover}
-                onChange={async (e) => {
+                onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file) return;
                   setError(null);
-                  setUploadingCover(true);
-                  try {
-                    const dataUrl = await compressCoverImage(file);
-                    setCustomCover(dataUrl);
-                  } catch {
-                    setError(t.errImageUpload);
-                  } finally {
-                    setUploadingCover(false);
-                  }
+                  setPendingCoverFile(file);
                 }}
                 className="hidden"
               />
@@ -1208,6 +1199,14 @@ export function EditEventModal({
           </button>
         </div>
       </form>
+      <CoverCropModal
+        file={pendingCoverFile}
+        onCancel={() => setPendingCoverFile(null)}
+        onConfirm={(dataUrl) => {
+          setCustomCover(dataUrl);
+          setPendingCoverFile(null);
+        }}
+      />
     </ModalShell>
   );
 }
