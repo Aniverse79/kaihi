@@ -93,6 +93,9 @@ export interface Dictionary {
   lineNoteLabel: string;
   lineNotePlaceholder: string;
   lineSavedHint: string;
+  qrTapToEnlarge: string;
+  qrModalTitle: string;
+  qrModalDesc: string;
   organizerPanelTitle: string;
   organizerPanelHint: string;
   defaultFeeLabel: string;
@@ -308,6 +311,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     lineNoteLabel: "ひとこと案内（任意）",
     lineNotePlaceholder: "例：遅刻や質問の連絡はこちらへ！",
     lineSavedHint: "LINE設定を保存しました",
+    qrTapToEnlarge: "QR拡大",
+    qrModalTitle: "イベント招待QRコード",
+    qrModalDesc: "スマホのカメラで読み取ると、このイベントページが開きます。",
     organizerPanelTitle: "幹事メニュー",
     organizerPanelHint: "URL共有・CSV・背景・レイアウト・金額表示設定は幹事モード内で操作できます。",
     defaultFeeLabel: "1人あたりの会費",
@@ -523,6 +529,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     lineNoteLabel: "안내 문구 (선택)",
     lineNotePlaceholder: "예: 지각이나 문의사항은 여기로 연락해 주세요!",
     lineSavedHint: "LINE 설정이 저장되었습니다",
+    qrTapToEnlarge: "QR 확대",
+    qrModalTitle: "이벤트 초대 QR 코드",
+    qrModalDesc: "휴대폰 카메라로 스캔하면 이 모임 페이지로 바로 접속됩니다.",
     organizerPanelTitle: "총무 메뉴",
     organizerPanelHint: "링크 복사·CSV·배경 테마·레이아웃·총금액 표시 설정은 총무 모드에서 사용할 수 있습니다.",
     defaultFeeLabel: "1인당 기본 회비",
@@ -738,6 +747,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     lineNoteLabel: "Short Note (Optional)",
     lineNotePlaceholder: "e.g. Message me here if you're running late!",
     lineSavedHint: "LINE settings saved",
+    qrTapToEnlarge: "Enlarge QR",
+    qrModalTitle: "Event Invite QR Code",
+    qrModalDesc: "Scan with your phone camera to open this event page.",
     organizerPanelTitle: "Host Controls",
     organizerPanelHint: "Link sharing, CSV, themes, layout order, and amount privacy are in Host Mode.",
     defaultFeeLabel: "Fee per Person",

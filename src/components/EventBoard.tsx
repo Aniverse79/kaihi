@@ -40,6 +40,7 @@ import {
 import { useI18n } from "./I18nProvider";
 import { EVENT_THEMES, EventBackdrop, THEME_LIST } from "./EventBackdrop";
 import { CoverCropModal } from "./CoverCropModal";
+import { EventQrCode } from "./EventQrCode";
 import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
 import {
   extractFirstUrl,
@@ -1351,18 +1352,25 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             )}
 
             <div className="flex min-w-0 flex-1 flex-col justify-center p-5 sm:p-6">
-              {event.isOrganizer && (
-                <div className="mb-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {t.organizerModeActive}
-                  </span>
-                </div>
-              )}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {event.isOrganizer && (
+                    <div className="mb-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {t.organizerModeActive}
+                      </span>
+                    </div>
+                  )}
 
-              <h1 className="break-words text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-                {event.title}
-              </h1>
+                  <h1 className="break-words text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                    {event.title}
+                  </h1>
+                </div>
+
+                {/* Scannable Mini QR Code -> Tap to Enlarge */}
+                <EventQrCode url={shareUrl} title={event.title} />
+              </div>
 
               {/* Prominent Date+Weekday+Time Badge & Styled Google Map Bar */}
               {(event.eventDate || event.eventTime || hasLocationBar) && (
@@ -1384,10 +1392,10 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   )}
 
                   {hasLocationBar && (
-                    <div className="relative flex min-w-[200px] flex-1 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/90 pl-3.5 pr-2 py-1.5">
+                    <div className="relative flex min-w-[260px] flex-1 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/90 py-1.5 pl-3.5 pr-2">
                       <div className="z-10 flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-700 sm:text-sm">
                         <MapPin className="h-4 w-4 shrink-0 text-rose-500" />
-                        <span className="truncate">
+                        <span className="break-words">
                           {cleanedAddress || t.openMapButton}
                         </span>
                       </div>
