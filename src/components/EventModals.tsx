@@ -11,13 +11,16 @@ import {
   Circle,
   UserPlus,
   Settings,
+  ExternalLink,
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
+import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
 import { formatMoney } from "@/lib/i18n";
 import type {
   CurrencyCode,
+  EventCoverId,
   EventDTO,
   EventTheme,
   MemberDTO,
@@ -194,12 +197,14 @@ export function ReportPaymentModal({
   member,
   currency,
   eventId,
+  paypayUrl,
   onClose,
   onUpdated,
 }: {
   member: MemberDTO | null;
   currency: CurrencyCode;
   eventId: string;
+  paypayUrl?: string | null;
   onClose: () => void;
   onUpdated: (event: EventDTO) => void;
 }) {
@@ -326,22 +331,47 @@ export function ReportPaymentModal({
                 <div className="grid grid-cols-2 gap-2">
                   {PAYMENT_METHODS.map((pm) => {
                     const active = method === pm;
+                    const isPaypay = pm === "paypay";
                     return (
                       <button
                         key={pm}
                         type="button"
-                        onClick={() => setMethod(active ? "" : pm)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        onClick={() => {
+                          if (isPaypay) {
+                            setMethod("paypay");
+                            if (paypayUrl) {
+                              window.open(paypayUrl, "_blank", "noopener,noreferrer");
+                            }
+                            return;
+                          }
+                          setMethod(active ? "" : pm);
+                        }}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                           active
                             ? "border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/15"
                             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         }`}
                       >
-                        {t.methods[pm]}
+                        {isPaypay && (
+                          <img
+                            src="/icons/paypay.png"
+                            alt="PayPay"
+                            className="h-4 w-4 rounded-sm object-contain"
+                          />
+                        )}
+                        <span>{t.methods[pm]}</span>
+                        {isPaypay && paypayUrl && (
+                          <ExternalLink className="h-3 w-3 text-rose-500" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
+                {paypayUrl && (
+                  <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+                    {t.paypayTapHint}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -752,8 +782,11 @@ export function EditEventModal({
   const [eventDate, setEventDate] = useState(event.eventDate);
   const [eventTime, setEventTime] = useState(event.eventTime);
   const [location, setLocation] = useState(event.location);
+  const [locationUrl, setLocationUrl] = useState(event.locationUrl);
   const [description, setDescription] = useState(event.description);
+  const [coverIcon, setCoverIcon] = useState<EventCoverId>(event.coverIcon);
   const [theme, setTheme] = useState<EventTheme>(event.theme);
+  const [hideAmounts, setHideAmounts] = useState(event.hideAmounts);
   const [currency, setCurrency] = useState<CurrencyCode>(event.currency);
   const [defaultAmount, setDefaultAmount] = useState(String(event.defaultAmount));
   const [bankInfo, setBankInfo] = useState(event.bankInfo);
@@ -768,8 +801,11 @@ export function EditEventModal({
       setEventDate(event.eventDate);
       setEventTime(event.eventTime);
       setLocation(event.location);
+      setLocationUrl(event.locationUrl);
       setDescription(event.description);
+      setCoverIcon(event.coverIcon);
       setTheme(event.theme);
+      setHideAmounts(event.hideAmounts);
       setCurrency(event.currency);
       setDefaultAmount(String(event.defaultAmount));
       setBankInfo(event.bankInfo);
@@ -796,8 +832,11 @@ export function EditEventModal({
           eventDate: eventDate.trim(),
           eventTime: eventTime.trim(),
           location: location.trim(),
+          locationUrl: locationUrl.trim(),
           description: description.trim(),
+          coverIcon,
           theme,
+          hideAmounts,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
           bankInfo: bankInfo.trim(),
@@ -878,6 +917,57 @@ export function EditEventModal({
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">
+            {t.locationUrlLabel}
+          </label>
+          <input
+            type="url"
+            value={locationUrl}
+            onChange={(e) => setLocationUrl(e.target.value)}
+            placeholder={t.locationUrlPlaceholder}
+            maxLength={500}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+            {t.coverSectionLabel}
+          </label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {COVER_LIST.map((cid) => {
+              const active = coverIcon === cid;
+              const meta = EVENT_COVERS[cid];
+              return (
+                <button
+                  key={cid}
+                  type="button"
+                  onClick={() => setCoverIcon(cid)}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-1 text-[10px] font-semibold transition ${
+                    active
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-500/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  {meta.imageUrl ? (
+                    <img
+                      src={meta.imageUrl}
+                      alt={t.covers[cid]}
+                      className="h-9 w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-full items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400">
+                      —
+                    </div>
+                  )}
+                  <span className="w-full truncate text-center">{t.covers[cid]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
             {t.descriptionLabel}
           </label>
           <textarea
@@ -949,6 +1039,21 @@ export function EditEventModal({
             })}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+          <div>
+            <div className="text-xs font-bold text-slate-800">
+              {t.hideAmountsLabel}
+            </div>
+            <div className="text-[11px] text-slate-500">{t.hideAmountsDesc}</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={hideAmounts}
+            onChange={(e) => setHideAmounts(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+        </label>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">

@@ -1,5 +1,7 @@
 import type {
   CurrencyCode,
+  EventCoverId,
+  EventSectionKey,
   EventTheme,
   Locale,
   PaymentMethod,
@@ -47,10 +49,26 @@ export interface Dictionary {
   eventTimePlaceholder: string;
   locationLabel: string;
   locationPlaceholder: string;
+  locationUrlLabel: string;
+  locationUrlPlaceholder: string;
+  openMapButton: string;
   descriptionLabel: string;
   descriptionPlaceholder: string;
+  coverSectionLabel: string;
+  covers: Record<EventCoverId, string>;
   themeSectionLabel: string;
   themes: Record<EventTheme, string>;
+  hideAmountsLabel: string;
+  hideAmountsDesc: string;
+  amountsHiddenNote: string;
+  sectionOrderLabel: string;
+  sectionNames: Record<EventSectionKey, string>;
+  moveUp: string;
+  moveDown: string;
+  gameCardTitle: string;
+  gameCardDesc: string;
+  gameCardButton: string;
+  paypayTapHint: string;
   organizerPanelTitle: string;
   organizerPanelHint: string;
   defaultFeeLabel: string;
@@ -198,10 +216,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventDatePlaceholder: "例：2026/12/18",
     eventTimeLabel: "時間（任意）",
     eventTimePlaceholder: "例：19:00〜22:00",
-    locationLabel: "場所（任意）",
-    locationPlaceholder: "例：渋谷 居酒屋○○ 3F（GoogleマップURLも可）",
+    locationLabel: "場所・住所（任意）",
+    locationPlaceholder: "例：渋谷 居酒屋○○ 3F",
+    locationUrlLabel: "GoogleマップURL（任意・入力時のみ地図ボタン表示）",
+    locationUrlPlaceholder: "例：https://maps.app.goo.gl/...",
+    openMapButton: "マップを開く",
     descriptionLabel: "イベント内容・ひとこと（任意）",
     descriptionPlaceholder: "例：今年も1年お疲れ様でした！楽しく飲んで盛り上がりましょう✨",
+    coverSectionLabel: "イベントアイコン / カバーイラスト",
+    covers: {
+      none: "なし",
+      bonenkai: "忘年会・乾杯",
+      dinner: "飲み会・食事",
+      cafe: "カフェ・ランチ",
+      bbq: "BBQ・アウトドア",
+      birthday: "誕生日・お祝い",
+      trip: "旅行・合宿",
+    },
     themeSectionLabel: "背景テーマ（パステルアニメーション）",
     themes: {
       default: "シンプル",
@@ -211,8 +242,25 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "ラベンダー",
       sparkle: "きらめき✨",
     },
+    hideAmountsLabel: "総金額を非表示にする",
+    hideAmountsDesc: "オンにすると回収状況の合計金額を隠し、人数のみ表示します。",
+    amountsHiddenNote: "金額非表示中（人数のみ表示）",
+    sectionOrderLabel: "セクション並び替え（上下で配置変更）",
+    sectionNames: {
+      register: "自分の名前を登録する",
+      payment: "お支払い案内",
+      members: "参加者リスト",
+      progress: "回収状況",
+      game: "パーティーゲーム",
+    },
+    moveUp: "上へ",
+    moveDown: "下へ",
+    gameCardTitle: "パーティーゲーム",
+    gameCardDesc: "イベント参加者メンバーでそのまま遊べる！60fps物理ビー玉レースで1位や最下位を決めよう。",
+    gameCardButton: "マーブルルーレットを遊ぶ",
+    paypayTapHint: "PayPayをタップすると支払い画面が開きます",
     organizerPanelTitle: "幹事メニュー",
-    organizerPanelHint: "URL共有・CSV・マーブルルーレット・背景テーマ設定は幹事モード内で操作できます。",
+    organizerPanelHint: "URL共有・CSV・背景・レイアウト・金額表示設定は幹事モード内で操作できます。",
     defaultFeeLabel: "1人あたりの会費",
     currencyLabel: "通貨",
     membersSectionTitle: "参加者リスト（任意・後から参加者が自分で登録可能）",
@@ -358,10 +406,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventDatePlaceholder: "예: 2026-12-18",
     eventTimeLabel: "시간 (선택)",
     eventTimePlaceholder: "예: 19:00 ~ 22:00",
-    locationLabel: "장소 (선택)",
-    locationPlaceholder: "예: 시부야 이자카야 ○○ 3층 (지도 링크 가능)",
+    locationLabel: "장소 / 주소 (선택)",
+    locationPlaceholder: "예: 시부야 이자카야 ○○ 3층",
+    locationUrlLabel: "Google 지도 URL (선택 · 입력 시에만 지도 버튼 표시)",
+    locationUrlPlaceholder: "예: https://maps.app.goo.gl/...",
+    openMapButton: "지도 열기",
     descriptionLabel: "이벤트 내용 / 안내 (선택)",
     descriptionPlaceholder: "예: 올 한 해도 수고 많으셨습니다! 맛있게 먹고 즐겁게 놀아요✨",
+    coverSectionLabel: "이벤트 아이콘 / 커버 일러스트",
+    covers: {
+      none: "없음",
+      bonenkai: "송년회·건배",
+      dinner: "회식·술자리",
+      cafe: "카페·브런치",
+      bbq: "BBQ·야외",
+      birthday: "생일·축하",
+      trip: "여행·MT",
+    },
     themeSectionLabel: "배경 테마 (움직이는 파스텔)",
     themes: {
       default: "심플",
@@ -371,8 +432,25 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "라벤더",
       sparkle: "반짝임✨",
     },
+    hideAmountsLabel: "총금액 숨기기",
+    hideAmountsDesc: "켜면 수금 현황에서 총금액을 숨기고 인원수만 표시합니다.",
+    amountsHiddenNote: "총금액 비공개 (인원수만 표시)",
+    sectionOrderLabel: "화면 칸 순서 변경 (위/아래 이동)",
+    sectionNames: {
+      register: "내 이름 직접 등록하기",
+      payment: "송금 안내",
+      members: "참여자 명단",
+      progress: "전체 수금 현황",
+      game: "파티 게임",
+    },
+    moveUp: "위로",
+    moveDown: "아래로",
+    gameCardTitle: "파티 게임",
+    gameCardDesc: "등록된 모임 참가자 명단으로 누구나 바로 즐기는 60fps 마블 룰렛! 경품 추첨·벌칙 뽑기에 딱이에요.",
+    gameCardButton: "마블 룰렛 시작하기",
+    paypayTapHint: "PayPay를 터치하면 바로 송금 화면으로 이동합니다",
     organizerPanelTitle: "총무 메뉴",
-    organizerPanelHint: "링크 복사·CSV·마블 룰렛·배경 테마 설정은 총무 모드에서 사용할 수 있습니다.",
+    organizerPanelHint: "링크 복사·CSV·배경 테마·레이아웃·총금액 표시 설정은 총무 모드에서 사용할 수 있습니다.",
     defaultFeeLabel: "1인당 기본 회비",
     currencyLabel: "통화",
     membersSectionTitle: "참여자 명단 (선택 · 링크에서 직접 등록 가능)",
@@ -518,10 +596,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventDatePlaceholder: "e.g. 2026-12-18",
     eventTimeLabel: "Time (Optional)",
     eventTimePlaceholder: "e.g. 19:00 - 22:00",
-    locationLabel: "Location (Optional)",
-    locationPlaceholder: "e.g. Shibuya Izakaya 3F (or Maps link)",
+    locationLabel: "Venue / Address (Optional)",
+    locationPlaceholder: "e.g. Shibuya Izakaya 3F",
+    locationUrlLabel: "Google Maps URL (Optional — button shown only when set)",
+    locationUrlPlaceholder: "e.g. https://maps.app.goo.gl/...",
+    openMapButton: "Open Map",
     descriptionLabel: "Event Details (Optional)",
     descriptionPlaceholder: "e.g. Let's celebrate the end of the year together! ✨",
+    coverSectionLabel: "Event Illustration Cover",
+    covers: {
+      none: "None",
+      bonenkai: "Year-End Toast",
+      dinner: "Dinner & Drinks",
+      cafe: "Cafe & Brunch",
+      bbq: "BBQ & Outdoor",
+      birthday: "Celebration",
+      trip: "Group Trip",
+    },
     themeSectionLabel: "Background Theme (Animated Pastel)",
     themes: {
       default: "Clean",
@@ -531,8 +622,25 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "Lavender",
       sparkle: "Sparkle✨",
     },
+    hideAmountsLabel: "Hide total amount",
+    hideAmountsDesc: "Hide total collected money in progress card and show headcount only.",
+    amountsHiddenNote: "Amounts hidden (headcount only)",
+    sectionOrderLabel: "Reorder Page Sections",
+    sectionNames: {
+      register: "Register Your Name",
+      payment: "Payment Details",
+      members: "Participants",
+      progress: "Collection Progress",
+      game: "Party Game",
+    },
+    moveUp: "Up",
+    moveDown: "Down",
+    gameCardTitle: "Party Game",
+    gameCardDesc: "Play a 60fps physics Marble Roulette race with everyone on the participant list!",
+    gameCardButton: "Play Marble Roulette",
+    paypayTapHint: "Tap PayPay to open the payment page directly",
     organizerPanelTitle: "Host Controls",
-    organizerPanelHint: "Link sharing, CSV, Marble Roulette, and animated themes are available in Host Mode.",
+    organizerPanelHint: "Link sharing, CSV, themes, layout order, and amount privacy are in Host Mode.",
     defaultFeeLabel: "Fee per Person",
     currencyLabel: "Currency",
     membersSectionTitle: "Participants (Optional — Self-Registration Supported)",
@@ -670,4 +778,22 @@ export function formatShortDateTime(iso: string | null, locale: Locale): string 
 export function extractFirstUrl(text: string): string | null {
   const match = text.match(/https?:\/\/[^\s]+/i);
   return match ? match[0] : null;
+}
+
+const WEEKDAYS: Record<Locale, string[]> = {
+  ja: ["日", "月", "火", "水", "木", "金", "土"],
+  ko: ["일", "월", "화", "수", "목", "금", "토"],
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+};
+
+export function formatEventDateWithWeekday(dateStr: string, locale: Locale): string {
+  const m = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!m) return dateStr;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  if (Number.isNaN(dt.getTime())) return dateStr;
+  const wd = WEEKDAYS[locale][dt.getDay()];
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")} (${wd})`;
 }

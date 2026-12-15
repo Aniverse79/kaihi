@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
-import { getEventDTO, getRawEventById, updateEventDetails } from "@/lib/db";
-import type { CurrencyCode, EventTheme } from "@/lib/types";
+import {
+  getEventDTO,
+  getRawEventById,
+  normalizeSectionOrder,
+  updateEventDetails,
+} from "@/lib/db";
+import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
 
 const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
 const VALID_THEMES = new Set<EventTheme>([
@@ -11,6 +16,15 @@ const VALID_THEMES = new Set<EventTheme>([
   "sunset",
   "lavender",
   "sparkle",
+]);
+const VALID_COVERS = new Set<EventCoverId>([
+  "none",
+  "bonenkai",
+  "dinner",
+  "cafe",
+  "bbq",
+  "birthday",
+  "trip",
 ]);
 
 export async function GET(
@@ -66,12 +80,25 @@ export async function PATCH(
     if (body.location !== undefined) {
       updates.location = String(body.location).trim().slice(0, 200);
     }
+    if (body.locationUrl !== undefined) {
+      updates.locationUrl = String(body.locationUrl).trim().slice(0, 500);
+    }
     if (body.description !== undefined) {
       updates.description = String(body.description).trim().slice(0, 1000);
     }
     if (body.theme !== undefined) {
       const th = String(body.theme).toLowerCase() as EventTheme;
       if (VALID_THEMES.has(th)) updates.theme = th;
+    }
+    if (body.coverIcon !== undefined) {
+      const cv = String(body.coverIcon).toLowerCase() as EventCoverId;
+      if (VALID_COVERS.has(cv)) updates.coverIcon = cv;
+    }
+    if (body.hideAmounts !== undefined) {
+      updates.hideAmounts = Boolean(body.hideAmounts);
+    }
+    if (body.sectionOrder !== undefined) {
+      updates.sectionOrder = normalizeSectionOrder(body.sectionOrder);
     }
     if (body.currency !== undefined) {
       const c = String(body.currency).toUpperCase() as CurrencyCode;

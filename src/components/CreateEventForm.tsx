@@ -17,9 +17,10 @@ import {
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
 import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
+import { COVER_LIST, EVENT_COVERS } from "@/lib/eventCovers";
 import { formatMoney } from "@/lib/i18n";
 import { saveRecentEvent } from "@/lib/recent";
-import type { CurrencyCode, EventTheme } from "@/lib/types";
+import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
 
 interface DraftMember {
   key: string;
@@ -40,8 +41,11 @@ export function CreateEventForm() {
   const [eventDate, setEventDate] = useState("");
   const [eventTime, setEventTime] = useState("");
   const [location, setLocation] = useState("");
+  const [locationUrl, setLocationUrl] = useState("");
   const [description, setDescription] = useState("");
+  const [coverIcon, setCoverIcon] = useState<EventCoverId>("bonenkai");
   const [theme, setTheme] = useState<EventTheme>("default");
+  const [hideAmounts, setHideAmounts] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
   const [defaultAmount, setDefaultAmount] = useState("5000");
 
@@ -178,8 +182,11 @@ export function CreateEventForm() {
           eventDate: eventDate.trim(),
           eventTime: eventTime.trim(),
           location: location.trim(),
+          locationUrl: locationUrl.trim(),
           description: description.trim(),
+          coverIcon,
           theme,
+          hideAmounts,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
           bankInfo: bankInfo.trim(),
@@ -291,22 +298,79 @@ export function CreateEventForm() {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="event-location"
+              className="mb-1.5 block text-sm font-semibold text-slate-800"
+            >
+              {t.locationLabel}
+            </label>
+            <input
+              id="event-location"
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder={t.locationPlaceholder}
+              maxLength={200}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="event-location-url"
+              className="mb-1.5 block text-sm font-semibold text-slate-800"
+            >
+              {t.locationUrlLabel}
+            </label>
+            <input
+              id="event-location-url"
+              type="url"
+              value={locationUrl}
+              onChange={(e) => setLocationUrl(e.target.value)}
+              placeholder={t.locationUrlPlaceholder}
+              maxLength={500}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+            />
+          </div>
+        </div>
+
         <div>
-          <label
-            htmlFor="event-location"
-            className="mb-1.5 block text-sm font-semibold text-slate-800"
-          >
-            {t.locationLabel}
-          </label>
-          <input
-            id="event-location"
-            type="text"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder={t.locationPlaceholder}
-            maxLength={200}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
-          />
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+            {t.coverSectionLabel}
+          </span>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {COVER_LIST.map((cid) => {
+              const active = coverIcon === cid;
+              const meta = EVENT_COVERS[cid];
+              return (
+                <button
+                  key={cid}
+                  type="button"
+                  onClick={() => setCoverIcon(cid)}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition ${
+                    active
+                      ? "border-indigo-500 bg-indigo-50/70 text-indigo-800 ring-2 ring-indigo-500/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  {meta.imageUrl ? (
+                    <img
+                      src={meta.imageUrl}
+                      alt={t.covers[cid]}
+                      className="h-11 w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-full items-center justify-center rounded-lg bg-slate-100 text-base text-slate-400">
+                      —
+                    </div>
+                  )}
+                  <span className="w-full truncate text-center">{t.covers[cid]}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div>
@@ -394,6 +458,23 @@ export function CreateEventForm() {
             })}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+          <div>
+            <div className="text-xs font-bold text-slate-800">
+              {t.hideAmountsLabel}
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {t.hideAmountsDesc}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={hideAmounts}
+            onChange={(e) => setHideAmounts(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+        </label>
       </div>
 
       <hr className="my-6 border-slate-100" />

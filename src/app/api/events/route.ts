@@ -6,8 +6,8 @@ import {
   isHttpsRequest,
   isValidPin,
 } from "@/lib/auth";
-import { createEvent, getEventDTO } from "@/lib/db";
-import type { CurrencyCode, EventTheme } from "@/lib/types";
+import { createEvent, getEventDTO, normalizeSectionOrder } from "@/lib/db";
+import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
 
 const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
 const VALID_THEMES = new Set<EventTheme>([
@@ -18,6 +18,15 @@ const VALID_THEMES = new Set<EventTheme>([
   "lavender",
   "sparkle",
 ]);
+const VALID_COVERS = new Set<EventCoverId>([
+  "none",
+  "bonenkai",
+  "dinner",
+  "cafe",
+  "bbq",
+  "birthday",
+  "trip",
+]);
 
 export async function POST(request: Request) {
   try {
@@ -26,9 +35,14 @@ export async function POST(request: Request) {
     const eventDate = String(body.eventDate ?? "").trim().slice(0, 40);
     const eventTime = String(body.eventTime ?? "").trim().slice(0, 60);
     const location = String(body.location ?? "").trim().slice(0, 200);
+    const locationUrl = String(body.locationUrl ?? "").trim().slice(0, 500);
     const description = String(body.description ?? "").trim().slice(0, 1000);
     const themeRaw = String(body.theme ?? "default").toLowerCase() as EventTheme;
     const theme: EventTheme = VALID_THEMES.has(themeRaw) ? themeRaw : "default";
+    const coverRaw = String(body.coverIcon ?? "none").toLowerCase() as EventCoverId;
+    const coverIcon: EventCoverId = VALID_COVERS.has(coverRaw) ? coverRaw : "none";
+    const hideAmounts = Boolean(body.hideAmounts);
+    const sectionOrder = normalizeSectionOrder(body.sectionOrder);
     const currencyRaw = String(body.currency ?? "JPY").toUpperCase() as CurrencyCode;
     const currency: CurrencyCode = VALID_CURRENCIES.has(currencyRaw)
       ? currencyRaw
@@ -74,8 +88,12 @@ export async function POST(request: Request) {
       eventDate,
       eventTime,
       location,
+      locationUrl,
       description,
       theme,
+      coverIcon,
+      hideAmounts,
+      sectionOrder,
       currency,
       defaultAmount,
       bankInfo,

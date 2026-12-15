@@ -14,6 +14,30 @@ export type EventTheme =
   | "lavender"
   | "sparkle";
 
+export type EventCoverId =
+  | "none"
+  | "bonenkai"
+  | "dinner"
+  | "cafe"
+  | "bbq"
+  | "birthday"
+  | "trip";
+
+export type EventSectionKey =
+  | "register"
+  | "payment"
+  | "members"
+  | "progress"
+  | "game";
+
+export const DEFAULT_SECTION_ORDER: EventSectionKey[] = [
+  "register",
+  "payment",
+  "members",
+  "progress",
+  "game",
+];
+
 export interface MemberDTO {
   id: number;
   eventId: string;
@@ -46,8 +70,12 @@ export interface EventDTO {
   eventDate: string;
   eventTime: string;
   location: string;
+  locationUrl: string;
   description: string;
   theme: EventTheme;
+  coverIcon: EventCoverId;
+  hideAmounts: boolean;
+  sectionOrder: EventSectionKey[];
   currency: CurrencyCode;
   defaultAmount: number;
   bankInfo: string;

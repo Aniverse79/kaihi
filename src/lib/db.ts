@@ -2,15 +2,50 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
-import type {
-  CurrencyCode,
-  EventDTO,
-  EventSummary,
-  EventTheme,
-  MemberDTO,
-  PaymentMethod,
-  PaymentStatus,
+import {
+  DEFAULT_SECTION_ORDER,
+  type CurrencyCode,
+  type EventCoverId,
+  type EventDTO,
+  type EventSectionKey,
+  type EventSummary,
+  type EventTheme,
+  type MemberDTO,
+  type PaymentMethod,
+  type PaymentStatus,
 } from "./types";
+
+const VALID_SECTIONS = new Set<EventSectionKey>(DEFAULT_SECTION_ORDER);
+
+export function normalizeSectionOrder(raw: unknown): EventSectionKey[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  const seen = new Set<EventSectionKey>();
+  const result: EventSectionKey[] = [];
+  for (const item of list) {
+    const key = String(item) as EventSectionKey;
+    if (VALID_SECTIONS.has(key) && !seen.has(key)) {
+      seen.add(key);
+      result.push(key);
+    }
+  }
+  for (const def of DEFAULT_SECTION_ORDER) {
+    if (!seen.has(def)) {
+      seen.add(def);
+      result.push(def);
+    }
+  }
+  return result;
+}
 
 const DATA_DIR = process.env.KAIHI_DATA_DIR || path.join(process.cwd(), "data");
 const DB_PATH = process.env.KAIHI_DB_PATH || path.join(DATA_DIR, "kaihi.db");
@@ -66,8 +101,12 @@ async function getPgPool(): Promise<Pool> {
           event_date TEXT NOT NULL DEFAULT '',
           event_time TEXT NOT NULL DEFAULT '',
           location TEXT NOT NULL DEFAULT '',
+          location_url TEXT NOT NULL DEFAULT '',
           description TEXT NOT NULL DEFAULT '',
           theme TEXT NOT NULL DEFAULT 'default',
+          cover_icon TEXT NOT NULL DEFAULT 'none',
+          hide_amounts INTEGER NOT NULL DEFAULT 0,
+          section_order TEXT NOT NULL DEFAULT '',
           currency TEXT NOT NULL DEFAULT 'JPY',
           default_amount INTEGER NOT NULL DEFAULT 0,
           bank_info TEXT NOT NULL DEFAULT '',
@@ -80,8 +119,12 @@ async function getPgPool(): Promise<Pool> {
 
         ALTER TABLE events ADD COLUMN IF NOT EXISTS event_time TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS location_url TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'default';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_icon TEXT NOT NULL DEFAULT 'none';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS hide_amounts INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS section_order TEXT NOT NULL DEFAULT '';
 
         CREATE TABLE IF NOT EXISTS members (
           id SERIAL PRIMARY KEY,
@@ -139,8 +182,12 @@ async function getSqliteDb(): Promise<SqliteDb> {
       event_date TEXT NOT NULL DEFAULT '',
       event_time TEXT NOT NULL DEFAULT '',
       location TEXT NOT NULL DEFAULT '',
+      location_url TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL DEFAULT '',
       theme TEXT NOT NULL DEFAULT 'default',
+      cover_icon TEXT NOT NULL DEFAULT 'none',
+      hide_amounts INTEGER NOT NULL DEFAULT 0,
+      section_order TEXT NOT NULL DEFAULT '',
       currency TEXT NOT NULL DEFAULT 'JPY',
       default_amount INTEGER NOT NULL DEFAULT 0,
       bank_info TEXT NOT NULL DEFAULT '',
@@ -179,11 +226,23 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("location")) {
     db.exec("ALTER TABLE events ADD COLUMN location TEXT NOT NULL DEFAULT ''");
   }
+  if (!colNames.has("location_url")) {
+    db.exec("ALTER TABLE events ADD COLUMN location_url TEXT NOT NULL DEFAULT ''");
+  }
   if (!colNames.has("description")) {
     db.exec("ALTER TABLE events ADD COLUMN description TEXT NOT NULL DEFAULT ''");
   }
   if (!colNames.has("theme")) {
     db.exec("ALTER TABLE events ADD COLUMN theme TEXT NOT NULL DEFAULT 'default'");
+  }
+  if (!colNames.has("cover_icon")) {
+    db.exec("ALTER TABLE events ADD COLUMN cover_icon TEXT NOT NULL DEFAULT 'none'");
+  }
+  if (!colNames.has("hide_amounts")) {
+    db.exec("ALTER TABLE events ADD COLUMN hide_amounts INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!colNames.has("section_order")) {
+    db.exec("ALTER TABLE events ADD COLUMN section_order TEXT NOT NULL DEFAULT ''");
   }
 
   global.__kaihiSqlite = db;
@@ -207,8 +266,12 @@ export interface RawEventRow {
   event_date: string;
   event_time: string;
   location: string;
+  location_url: string;
   description: string;
   theme: string;
+  cover_icon: string;
+  hide_amounts: number;
+  section_order: string;
   currency: string;
   default_amount: number;
   bank_info: string;
@@ -337,8 +400,12 @@ export async function getEventDTO(
     eventDate: raw.event_date,
     eventTime: raw.event_time || "",
     location: raw.location || "",
+    locationUrl: raw.location_url || "",
     description: raw.description || "",
     theme: (raw.theme || "default") as EventTheme,
+    coverIcon: (raw.cover_icon || "none") as EventCoverId,
+    hideAmounts: Boolean(Number(raw.hide_amounts || 0)),
+    sectionOrder: normalizeSectionOrder(raw.section_order),
     currency: (raw.currency || "JPY") as CurrencyCode,
     defaultAmount: Number(raw.default_amount),
     bankInfo: raw.bank_info,
@@ -357,8 +424,12 @@ export interface CreateEventInput {
   eventDate: string;
   eventTime: string;
   location: string;
+  locationUrl: string;
   description: string;
   theme: EventTheme;
+  coverIcon: EventCoverId;
+  hideAmounts: boolean;
+  sectionOrder: EventSectionKey[];
   currency: CurrencyCode;
   defaultAmount: number;
   bankInfo: string;
@@ -370,6 +441,8 @@ export interface CreateEventInput {
 
 export async function createEvent(input: CreateEventInput): Promise<string> {
   const now = new Date().toISOString();
+  const sectionOrderJson = JSON.stringify(normalizeSectionOrder(input.sectionOrder));
+  const hideAmountsInt = input.hideAmounts ? 1 : 0;
 
   let slug = generateEventSlug(8);
   while (await getRawEventById(slug)) {
@@ -383,18 +456,23 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       await client.query("BEGIN");
       await client.query(
         `INSERT INTO events (
-          id, title, event_date, event_time, location, description, theme,
+          id, title, event_date, event_time, location, location_url, description,
+          theme, cover_icon, hide_amounts, section_order,
           currency, default_amount, bank_info, paypay_info, payment_note,
           pin_hash, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
         [
           slug,
           input.title,
           input.eventDate,
           input.eventTime,
           input.location,
+          input.locationUrl,
           input.description,
           input.theme,
+          input.coverIcon,
+          hideAmountsInt,
+          sectionOrderJson,
           input.currency,
           input.defaultAmount,
           input.bankInfo,
@@ -432,18 +510,23 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
   try {
     db.prepare(
       `INSERT INTO events (
-        id, title, event_date, event_time, location, description, theme,
+        id, title, event_date, event_time, location, location_url, description,
+        theme, cover_icon, hide_amounts, section_order,
         currency, default_amount, bank_info, paypay_info, payment_note,
         pin_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
       input.eventDate,
       input.eventTime,
       input.location,
+      input.locationUrl,
       input.description,
       input.theme,
+      input.coverIcon,
+      hideAmountsInt,
+      sectionOrderJson,
       input.currency,
       input.defaultAmount,
       input.bankInfo,
@@ -480,8 +563,12 @@ export async function updateEventDetails(
     eventDate?: string;
     eventTime?: string;
     location?: string;
+    locationUrl?: string;
     description?: string;
     theme?: EventTheme;
+    coverIcon?: EventCoverId;
+    hideAmounts?: boolean;
+    sectionOrder?: EventSectionKey[];
     currency?: CurrencyCode;
     defaultAmount?: number;
     bankInfo?: string;
@@ -497,8 +584,20 @@ export async function updateEventDetails(
   const nextDate = updates.eventDate ?? existing.event_date;
   const nextTime = updates.eventTime ?? (existing.event_time || "");
   const nextLocation = updates.location ?? (existing.location || "");
+  const nextLocationUrl = updates.locationUrl ?? (existing.location_url || "");
   const nextDesc = updates.description ?? (existing.description || "");
   const nextTheme = updates.theme ?? (existing.theme || "default");
+  const nextCover = updates.coverIcon ?? (existing.cover_icon || "none");
+  const nextHideAmounts =
+    updates.hideAmounts !== undefined
+      ? updates.hideAmounts
+        ? 1
+        : 0
+      : Number(existing.hide_amounts || 0);
+  const nextSectionOrder =
+    updates.sectionOrder !== undefined
+      ? JSON.stringify(normalizeSectionOrder(updates.sectionOrder))
+      : existing.section_order || "";
   const nextCurrency = updates.currency ?? existing.currency;
   const nextAmount = updates.defaultAmount ?? Number(existing.default_amount);
   const nextBank = updates.bankInfo ?? existing.bank_info;
@@ -510,16 +609,22 @@ export async function updateEventDetails(
     await pool.query(
       `UPDATE events
        SET title = $1, event_date = $2, event_time = $3, location = $4,
-           description = $5, theme = $6, currency = $7, default_amount = $8,
-           bank_info = $9, paypay_info = $10, payment_note = $11, updated_at = $12
-       WHERE id = $13`,
+           location_url = $5, description = $6, theme = $7, cover_icon = $8,
+           hide_amounts = $9, section_order = $10, currency = $11,
+           default_amount = $12, bank_info = $13, paypay_info = $14,
+           payment_note = $15, updated_at = $16
+       WHERE id = $17`,
       [
         nextTitle,
         nextDate,
         nextTime,
         nextLocation,
+        nextLocationUrl,
         nextDesc,
         nextTheme,
+        nextCover,
+        nextHideAmounts,
+        nextSectionOrder,
         nextCurrency,
         nextAmount,
         nextBank,
@@ -536,16 +641,22 @@ export async function updateEventDetails(
   db.prepare(
     `UPDATE events
      SET title = ?, event_date = ?, event_time = ?, location = ?,
-         description = ?, theme = ?, currency = ?, default_amount = ?,
-         bank_info = ?, paypay_info = ?, payment_note = ?, updated_at = ?
+         location_url = ?, description = ?, theme = ?, cover_icon = ?,
+         hide_amounts = ?, section_order = ?, currency = ?,
+         default_amount = ?, bank_info = ?, paypay_info = ?,
+         payment_note = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     nextTitle,
     nextDate,
     nextTime,
     nextLocation,
+    nextLocationUrl,
     nextDesc,
     nextTheme,
+    nextCover,
+    nextHideAmounts,
+    nextSectionOrder,
     nextCurrency,
     nextAmount,
     nextBank,
