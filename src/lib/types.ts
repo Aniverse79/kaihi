@@ -6,6 +6,14 @@ export type PaymentStatus = "unpaid" | "reported" | "confirmed";
 
 export type PaymentMethod = "" | "paypay" | "bank" | "cash" | "other";
 
+export type EventTheme =
+  | "default"
+  | "sakura"
+  | "ocean"
+  | "sunset"
+  | "lavender"
+  | "sparkle";
+
 export interface MemberDTO {
   id: number;
   eventId: string;
@@ -36,6 +44,10 @@ export interface EventDTO {
   id: string;
   title: string;
   eventDate: string;
+  eventTime: string;
+  location: string;
+  description: string;
+  theme: EventTheme;
   currency: CurrencyCode;
   defaultAmount: number;
   bankInfo: string;

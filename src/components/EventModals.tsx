@@ -14,10 +14,12 @@ import {
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
+import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
 import { formatMoney } from "@/lib/i18n";
 import type {
   CurrencyCode,
   EventDTO,
+  EventTheme,
   MemberDTO,
   PaymentMethod,
   PaymentStatus,
@@ -748,6 +750,10 @@ export function EditEventModal({
   const { t } = useI18n();
   const [title, setTitle] = useState(event.title);
   const [eventDate, setEventDate] = useState(event.eventDate);
+  const [eventTime, setEventTime] = useState(event.eventTime);
+  const [location, setLocation] = useState(event.location);
+  const [description, setDescription] = useState(event.description);
+  const [theme, setTheme] = useState<EventTheme>(event.theme);
   const [currency, setCurrency] = useState<CurrencyCode>(event.currency);
   const [defaultAmount, setDefaultAmount] = useState(String(event.defaultAmount));
   const [bankInfo, setBankInfo] = useState(event.bankInfo);
@@ -760,6 +766,10 @@ export function EditEventModal({
     if (open) {
       setTitle(event.title);
       setEventDate(event.eventDate);
+      setEventTime(event.eventTime);
+      setLocation(event.location);
+      setDescription(event.description);
+      setTheme(event.theme);
       setCurrency(event.currency);
       setDefaultAmount(String(event.defaultAmount));
       setBankInfo(event.bankInfo);
@@ -784,6 +794,10 @@ export function EditEventModal({
         body: JSON.stringify({
           title: title.trim(),
           eventDate: eventDate.trim(),
+          eventTime: eventTime.trim(),
+          location: location.trim(),
+          description: description.trim(),
+          theme,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
           bankInfo: bankInfo.trim(),
@@ -822,7 +836,7 @@ export function EditEventModal({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               {t.eventDateLabel}
@@ -833,6 +847,50 @@ export function EditEventModal({
               compact
             />
           </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              {t.eventTimeLabel}
+            </label>
+            <input
+              type="text"
+              value={eventTime}
+              onChange={(e) => setEventTime(e.target.value)}
+              placeholder={t.eventTimePlaceholder}
+              maxLength={60}
+              className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            {t.locationLabel}
+          </label>
+          <input
+            type="text"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder={t.locationPlaceholder}
+            maxLength={200}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            {t.descriptionLabel}
+          </label>
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t.descriptionPlaceholder}
+            maxLength={1000}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               {t.defaultFeeLabel}
@@ -860,6 +918,35 @@ export function EditEventModal({
               <option value="KRW">KRW (₩)</option>
               <option value="USD">USD ($)</option>
             </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+            {t.themeSectionLabel}
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {THEME_LIST.map((th) => {
+              const active = theme === th;
+              return (
+                <button
+                  key={th}
+                  type="button"
+                  onClick={() => setTheme(th)}
+                  className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+                    active
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-500/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  <span
+                    className="h-4 w-4 shrink-0 rounded-md border border-black/10"
+                    style={{ background: EVENT_THEMES[th].swatch }}
+                  />
+                  <span className="truncate">{t.themes[th]}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

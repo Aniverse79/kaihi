@@ -6,6 +6,7 @@ import type {
   CurrencyCode,
   EventDTO,
   EventSummary,
+  EventTheme,
   MemberDTO,
   PaymentMethod,
   PaymentStatus,
@@ -63,6 +64,10 @@ async function getPgPool(): Promise<Pool> {
           id TEXT PRIMARY KEY,
           title TEXT NOT NULL,
           event_date TEXT NOT NULL DEFAULT '',
+          event_time TEXT NOT NULL DEFAULT '',
+          location TEXT NOT NULL DEFAULT '',
+          description TEXT NOT NULL DEFAULT '',
+          theme TEXT NOT NULL DEFAULT 'default',
           currency TEXT NOT NULL DEFAULT 'JPY',
           default_amount INTEGER NOT NULL DEFAULT 0,
           bank_info TEXT NOT NULL DEFAULT '',
@@ -72,6 +77,11 @@ async function getPgPool(): Promise<Pool> {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS event_time TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'default';
 
         CREATE TABLE IF NOT EXISTS members (
           id SERIAL PRIMARY KEY,
@@ -127,6 +137,10 @@ async function getSqliteDb(): Promise<SqliteDb> {
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL DEFAULT '',
+      event_time TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      theme TEXT NOT NULL DEFAULT 'default',
       currency TEXT NOT NULL DEFAULT 'JPY',
       default_amount INTEGER NOT NULL DEFAULT 0,
       bank_info TEXT NOT NULL DEFAULT '',
@@ -156,6 +170,22 @@ async function getSqliteDb(): Promise<SqliteDb> {
     CREATE INDEX IF NOT EXISTS idx_members_event_id ON members(event_id, sort_order, id);
   `);
 
+  // Safe auto-migration for existing SQLite databases
+  const cols = db.prepare("PRAGMA table_info(events)").all() as Array<{ name: string }>;
+  const colNames = new Set(cols.map((c) => c.name));
+  if (!colNames.has("event_time")) {
+    db.exec("ALTER TABLE events ADD COLUMN event_time TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has("location")) {
+    db.exec("ALTER TABLE events ADD COLUMN location TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has("description")) {
+    db.exec("ALTER TABLE events ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has("theme")) {
+    db.exec("ALTER TABLE events ADD COLUMN theme TEXT NOT NULL DEFAULT 'default'");
+  }
+
   global.__kaihiSqlite = db;
   return db;
 }
@@ -175,6 +205,10 @@ export interface RawEventRow {
   id: string;
   title: string;
   event_date: string;
+  event_time: string;
+  location: string;
+  description: string;
+  theme: string;
   currency: string;
   default_amount: number;
   bank_info: string;
@@ -301,6 +335,10 @@ export async function getEventDTO(
     id: raw.id,
     title: raw.title,
     eventDate: raw.event_date,
+    eventTime: raw.event_time || "",
+    location: raw.location || "",
+    description: raw.description || "",
+    theme: (raw.theme || "default") as EventTheme,
     currency: (raw.currency || "JPY") as CurrencyCode,
     defaultAmount: Number(raw.default_amount),
     bankInfo: raw.bank_info,
@@ -317,6 +355,10 @@ export async function getEventDTO(
 export interface CreateEventInput {
   title: string;
   eventDate: string;
+  eventTime: string;
+  location: string;
+  description: string;
+  theme: EventTheme;
   currency: CurrencyCode;
   defaultAmount: number;
   bankInfo: string;
@@ -341,13 +383,18 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       await client.query("BEGIN");
       await client.query(
         `INSERT INTO events (
-          id, title, event_date, currency, default_amount,
-          bank_info, paypay_info, payment_note, pin_hash, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          id, title, event_date, event_time, location, description, theme,
+          currency, default_amount, bank_info, paypay_info, payment_note,
+          pin_hash, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
         [
           slug,
           input.title,
           input.eventDate,
+          input.eventTime,
+          input.location,
+          input.description,
+          input.theme,
           input.currency,
           input.defaultAmount,
           input.bankInfo,
@@ -385,13 +432,18 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
   try {
     db.prepare(
       `INSERT INTO events (
-        id, title, event_date, currency, default_amount,
-        bank_info, paypay_info, payment_note, pin_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        id, title, event_date, event_time, location, description, theme,
+        currency, default_amount, bank_info, paypay_info, payment_note,
+        pin_hash, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
       input.eventDate,
+      input.eventTime,
+      input.location,
+      input.description,
+      input.theme,
       input.currency,
       input.defaultAmount,
       input.bankInfo,
@@ -426,6 +478,10 @@ export async function updateEventDetails(
   updates: {
     title?: string;
     eventDate?: string;
+    eventTime?: string;
+    location?: string;
+    description?: string;
+    theme?: EventTheme;
     currency?: CurrencyCode;
     defaultAmount?: number;
     bankInfo?: string;
@@ -439,6 +495,10 @@ export async function updateEventDetails(
   const now = new Date().toISOString();
   const nextTitle = updates.title ?? existing.title;
   const nextDate = updates.eventDate ?? existing.event_date;
+  const nextTime = updates.eventTime ?? (existing.event_time || "");
+  const nextLocation = updates.location ?? (existing.location || "");
+  const nextDesc = updates.description ?? (existing.description || "");
+  const nextTheme = updates.theme ?? (existing.theme || "default");
   const nextCurrency = updates.currency ?? existing.currency;
   const nextAmount = updates.defaultAmount ?? Number(existing.default_amount);
   const nextBank = updates.bankInfo ?? existing.bank_info;
@@ -449,12 +509,17 @@ export async function updateEventDetails(
     const pool = await getPgPool();
     await pool.query(
       `UPDATE events
-       SET title = $1, event_date = $2, currency = $3, default_amount = $4,
-           bank_info = $5, paypay_info = $6, payment_note = $7, updated_at = $8
-       WHERE id = $9`,
+       SET title = $1, event_date = $2, event_time = $3, location = $4,
+           description = $5, theme = $6, currency = $7, default_amount = $8,
+           bank_info = $9, paypay_info = $10, payment_note = $11, updated_at = $12
+       WHERE id = $13`,
       [
         nextTitle,
         nextDate,
+        nextTime,
+        nextLocation,
+        nextDesc,
+        nextTheme,
         nextCurrency,
         nextAmount,
         nextBank,
@@ -470,12 +535,17 @@ export async function updateEventDetails(
   const db = await getSqliteDb();
   db.prepare(
     `UPDATE events
-     SET title = ?, event_date = ?, currency = ?, default_amount = ?,
+     SET title = ?, event_date = ?, event_time = ?, location = ?,
+         description = ?, theme = ?, currency = ?, default_amount = ?,
          bank_info = ?, paypay_info = ?, payment_note = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     nextTitle,
     nextDate,
+    nextTime,
+    nextLocation,
+    nextDesc,
+    nextTheme,
     nextCurrency,
     nextAmount,
     nextBank,

@@ -7,15 +7,28 @@ import {
   isValidPin,
 } from "@/lib/auth";
 import { createEvent, getEventDTO } from "@/lib/db";
-import type { CurrencyCode } from "@/lib/types";
+import type { CurrencyCode, EventTheme } from "@/lib/types";
 
 const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
+const VALID_THEMES = new Set<EventTheme>([
+  "default",
+  "sakura",
+  "ocean",
+  "sunset",
+  "lavender",
+  "sparkle",
+]);
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const title = String(body.title ?? "").trim().slice(0, 120);
     const eventDate = String(body.eventDate ?? "").trim().slice(0, 40);
+    const eventTime = String(body.eventTime ?? "").trim().slice(0, 60);
+    const location = String(body.location ?? "").trim().slice(0, 200);
+    const description = String(body.description ?? "").trim().slice(0, 1000);
+    const themeRaw = String(body.theme ?? "default").toLowerCase() as EventTheme;
+    const theme: EventTheme = VALID_THEMES.has(themeRaw) ? themeRaw : "default";
     const currencyRaw = String(body.currency ?? "JPY").toUpperCase() as CurrencyCode;
     const currency: CurrencyCode = VALID_CURRENCIES.has(currencyRaw)
       ? currencyRaw
@@ -59,6 +72,10 @@ export async function POST(request: Request) {
     const slug = await createEvent({
       title,
       eventDate,
+      eventTime,
+      location,
+      description,
+      theme,
       currency,
       defaultAmount,
       bankInfo,

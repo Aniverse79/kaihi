@@ -13,7 +13,9 @@ import {
   Download,
   ExternalLink,
   Lock,
+  MapPin,
   MessageSquare,
+  Palette,
   Pencil,
   RefreshCw,
   Search,
@@ -30,6 +32,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { ROULETTE_DICTIONARIES } from "@/lib/rouletteI18n";
+import { EVENT_THEMES, EventBackdrop, THEME_LIST } from "./EventBackdrop";
 import {
   extractFirstUrl,
   formatMoney,
@@ -43,7 +46,13 @@ import {
   PinUnlockModal,
   ReportPaymentModal,
 } from "./EventModals";
-import type { EventDTO, MemberDTO, PaymentMethod, PaymentStatus } from "@/lib/types";
+import type {
+  EventDTO,
+  EventTheme,
+  MemberDTO,
+  PaymentMethod,
+  PaymentStatus,
+} from "@/lib/types";
 
 type FilterTab = "all" | PaymentStatus;
 const SELF_PAYMENT_METHODS: PaymentMethod[] = ["paypay", "bank", "cash", "other"];
@@ -57,6 +66,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const [search, setSearch] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [savingTheme, setSavingTheme] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<number | null>(null);
   const [showCreatedBanner, setShowCreatedBanner] = useState(
     searchParams.get("created") === "1"
@@ -139,6 +149,30 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     if (res.ok) {
       const data = await res.json();
       setEvent(data.event);
+    }
+  };
+
+  const handleSelectTheme = async (nextTheme: EventTheme) => {
+    if (savingTheme || event.theme === nextTheme) return;
+    const prevTheme = event.theme;
+    setEvent((cur) => ({ ...cur, theme: nextTheme }));
+    setSavingTheme(true);
+    try {
+      const res = await fetch(`/api/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: nextTheme }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setEvent(data.event);
+      } else {
+        setEvent((cur) => ({ ...cur, theme: prevTheme }));
+      }
+    } catch {
+      setEvent((cur) => ({ ...cur, theme: prevTheme }));
+    } finally {
+      setSavingTheme(false);
     }
   };
 
@@ -241,6 +275,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     event.bankInfo || event.paypayInfo || event.paymentNote
   );
   const paypayUrl = extractFirstUrl(event.paypayInfo);
+  const locationUrl = extractFirstUrl(event.location);
+  const cardSurface =
+    event.theme && event.theme !== "default"
+      ? "bg-white/88 backdrop-blur-md"
+      : "bg-white";
 
   const filterTabs: Array<{
     key: FilterTab;
@@ -275,7 +314,9 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <>
+      <EventBackdrop theme={event.theme} />
+      <div className="relative z-10 space-y-4">
       {/* Newly Created Share Banner */}
       {showCreatedBanner && (
         <div className="relative rounded-3xl border border-indigo-200 bg-indigo-600 p-4 text-white shadow-md shadow-indigo-600/20 sm:p-5">
@@ -327,135 +368,65 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         </div>
       )}
 
-      {/* Event Header + Organizer Controls */}
-      <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {event.isOrganizer && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {t.organizerModeActive}
+      {/* Clean Event Invitation Header Card */}
+      <section className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
+        <div className="min-w-0">
+          {event.isOrganizer && (
+            <div className="mb-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t.organizerModeActive}
+              </span>
+            </div>
+          )}
+
+          <h1 className="break-words text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            {event.title}
+          </h1>
+
+          {/* Date, Time & Location Meta Pills */}
+          {(event.eventDate || event.eventTime || event.location) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {(event.eventDate || event.eventTime) && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100/90 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                  <span>
+                    {[event.eventDate, event.eventTime].filter(Boolean).join(" ")}
+                  </span>
                 </span>
               )}
-              {event.eventDate && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {event.eventDate}
+
+              {event.location && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100/90 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                  <span className="break-all">{event.location}</span>
+                  {locationUrl && (
+                    <a
+                      href={locationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-1 inline-flex items-center gap-0.5 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-bold text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      {t.openLink}
+                    </a>
+                  )}
                 </span>
               )}
             </div>
-            <h1 className="mt-1.5 break-words text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              {event.title}
-            </h1>
-          </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {event.isOrganizer ? (
-              <button
-                type="button"
-                onClick={handleLockOrganizer}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <Unlock className="h-3.5 w-3.5" />
-                {t.lockOrganizer}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setPinModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                {t.organizerMode}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Action Toolbar */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-          <button
-            type="button"
-            onClick={() => copyText("link", shareUrl)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            {copiedKey === "link" ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="text-emerald-700">{t.copied}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
-                {t.copyLink}
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <Share2 className="h-3.5 w-3.5 text-slate-500" />
-            {t.share}
-          </button>
-
-          <a
-            href={`/api/events/${event.id}/csv?lang=${locale}`}
-            download
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <Download className="h-3.5 w-3.5 text-slate-500" />
-            {t.csvDownload}
-          </a>
-
-          <Link
-            href={`/e/${event.id}/roulette`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-200 bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
-          >
-            <Dices className="h-3.5 w-3.5" />
-            {ROULETTE_DICTIONARIES[locale].buttonLabel}
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
-            />
-            {t.refresh}
-          </button>
-
-          {event.isOrganizer && (
-            <>
-              <button
-                type="button"
-                onClick={() => setAddMemberOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                {t.addMemberModalTitle}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditEventOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                {t.edit}
-              </button>
-            </>
+          {/* Event Description */}
+          {event.description && (
+            <div className="mt-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words text-slate-700">
+              {event.description}
+            </div>
           )}
         </div>
       </section>
 
       {/* Participant Self-Registration Card */}
-      <section className="rounded-3xl border border-indigo-200/80 bg-white p-5 shadow-xs sm:p-6">
+      <section className={`rounded-3xl border border-indigo-200/80 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -579,7 +550,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
 
       {/* Payment Instructions Card */}
       {hasPaymentGuide && (
-        <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+        <section className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
           <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
             <Wallet className="h-4 w-4 text-indigo-600" />
             {t.paymentInfoCardTitle}
@@ -672,7 +643,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
       )}
 
       {/* Participant List Section */}
-      <section className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
+      <section className={`rounded-3xl border border-slate-200/90 p-4 shadow-xs sm:p-6 ${cardSurface}`}>
         {/* Hint bar for friends */}
         {!event.isOrganizer && (
           <div className="mb-3 flex items-center gap-2 rounded-2xl bg-indigo-50/70 px-3.5 py-2 text-xs font-medium text-indigo-900">
@@ -894,7 +865,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
       </section>
 
       {/* Progress Bar Card */}
-      <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+      <section className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -1004,6 +975,163 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         </div>
       </section>
 
+      {/* Bottom Dedicated Organizer Dock (Controls visible ONLY after unlocking Organizer Mode) */}
+      <section className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
+        {!event.isOrganizer ? (
+          <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+            <div className="text-center sm:text-left">
+              <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-slate-800 sm:justify-start">
+                <Lock className="h-4 w-4 text-slate-500" />
+                <span>{t.organizerPanelTitle}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t.organizerPanelHint}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPinModalOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {t.organizerMode}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {t.organizerModeActive}
+                </span>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {t.organizerPanelTitle}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLockOrganizer}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                {t.lockOrganizer}
+              </button>
+            </div>
+
+            {/* Organizer Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copyText("link", shareUrl)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                {copiedKey === "link" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <span className="text-emerald-700">{t.copied}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5 text-slate-500" />
+                    {t.copyLink}
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <Share2 className="h-3.5 w-3.5 text-slate-500" />
+                {t.share}
+              </button>
+
+              <a
+                href={`/api/events/${event.id}/csv?lang=${locale}`}
+                download
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5 text-slate-500" />
+                {t.csvDownload}
+              </a>
+
+              <Link
+                href={`/e/${event.id}/roulette`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+              >
+                <Dices className="h-3.5 w-3.5" />
+                {ROULETTE_DICTIONARIES[locale].buttonLabel}
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
+                />
+                {t.refresh}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAddMemberOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                {t.addMemberModalTitle}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEditEventOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                {t.editEventModalTitle}
+              </button>
+            </div>
+
+            {/* Instant Animated Pastel Background Theme Picker */}
+            <div className="border-t border-slate-100 pt-4">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <Palette className="h-3.5 w-3.5 text-indigo-600" />
+                <span>{t.themeSectionLabel}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {THEME_LIST.map((th) => {
+                  const active = event.theme === th;
+                  return (
+                    <button
+                      key={th}
+                      type="button"
+                      disabled={savingTheme}
+                      onClick={() => handleSelectTheme(th)}
+                      className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[11px] font-semibold transition disabled:opacity-60 ${
+                        active
+                          ? "border-indigo-500 bg-indigo-50/80 text-indigo-800 ring-2 ring-indigo-500/20"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      }`}
+                    >
+                      <span
+                        className="h-5 w-full rounded-lg border border-black/5 shadow-2xs"
+                        style={{ background: EVENT_THEMES[th].swatch }}
+                      />
+                      <span className="truncate">{t.themes[th]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Modals */}
       <PinUnlockModal
         open={pinModalOpen}
@@ -1041,6 +1169,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         onClose={() => setEditEventOpen(false)}
         onUpdated={(updated) => setEvent(updated)}
       />
-    </div>
+      </div>
+    </>
   );
 }

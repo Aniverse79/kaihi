@@ -45,7 +45,7 @@ export default function RootLayout({
             <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6">
               {children}
             </main>
-            <footer className="border-t border-slate-200/70 bg-white/60 py-5 text-center text-xs text-slate-400">
+            <footer className="relative z-10 border-t border-slate-200/70 bg-white/60 py-5 text-center text-xs text-slate-400 backdrop-blur-xs">
               Kaihi — Simple 2-Step Group Fee Collection
             </footer>
           </div>

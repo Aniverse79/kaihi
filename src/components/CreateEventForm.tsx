@@ -16,9 +16,10 @@ import {
 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { LocalizedDatePicker } from "./LocalizedDatePicker";
+import { EVENT_THEMES, THEME_LIST } from "./EventBackdrop";
 import { formatMoney } from "@/lib/i18n";
 import { saveRecentEvent } from "@/lib/recent";
-import type { CurrencyCode } from "@/lib/types";
+import type { CurrencyCode, EventTheme } from "@/lib/types";
 
 interface DraftMember {
   key: string;
@@ -37,6 +38,10 @@ export function CreateEventForm() {
 
   const [title, setTitle] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [eventTime, setEventTime] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [theme, setTheme] = useState<EventTheme>("default");
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
   const [defaultAmount, setDefaultAmount] = useState("5000");
 
@@ -171,6 +176,10 @@ export function CreateEventForm() {
         body: JSON.stringify({
           title: title.trim(),
           eventDate: eventDate.trim(),
+          eventTime: eventTime.trim(),
+          location: location.trim(),
+          description: description.trim(),
+          theme,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
           bankInfo: bankInfo.trim(),
@@ -248,7 +257,7 @@ export function CreateEventForm() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="event-date"
@@ -263,6 +272,62 @@ export function CreateEventForm() {
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="event-time"
+              className="mb-1.5 block text-sm font-semibold text-slate-800"
+            >
+              {t.eventTimeLabel}
+            </label>
+            <input
+              id="event-time"
+              type="text"
+              value={eventTime}
+              onChange={(e) => setEventTime(e.target.value)}
+              placeholder={t.eventTimePlaceholder}
+              maxLength={60}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="event-location"
+            className="mb-1.5 block text-sm font-semibold text-slate-800"
+          >
+            {t.locationLabel}
+          </label>
+          <input
+            id="event-location"
+            type="text"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder={t.locationPlaceholder}
+            maxLength={200}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="event-description"
+            className="mb-1.5 block text-sm font-semibold text-slate-800"
+          >
+            {t.descriptionLabel}
+          </label>
+          <textarea
+            id="event-description"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t.descriptionPlaceholder}
+            maxLength={1000}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="default-fee"
@@ -298,6 +363,35 @@ export function CreateEventForm() {
               <option value="KRW">KRW (₩)</option>
               <option value="USD">USD ($)</option>
             </select>
+          </div>
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+            {t.themeSectionLabel}
+          </span>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {THEME_LIST.map((th) => {
+              const active = theme === th;
+              return (
+                <button
+                  key={th}
+                  type="button"
+                  onClick={() => setTheme(th)}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[11px] font-semibold transition ${
+                    active
+                      ? "border-indigo-500 bg-indigo-50/70 text-indigo-800 ring-2 ring-indigo-500/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  <span
+                    className="h-5 w-full rounded-lg border border-black/5"
+                    style={{ background: EVENT_THEMES[th].swatch }}
+                  />
+                  <span className="truncate">{t.themes[th]}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -1,4 +1,10 @@
-import type { CurrencyCode, Locale, PaymentMethod, PaymentStatus } from "./types";
+import type {
+  CurrencyCode,
+  EventTheme,
+  Locale,
+  PaymentMethod,
+  PaymentStatus,
+} from "./types";
 
 export interface Dictionary {
   appName: string;
@@ -37,6 +43,16 @@ export interface Dictionary {
   eventNamePlaceholder: string;
   eventDateLabel: string;
   eventDatePlaceholder: string;
+  eventTimeLabel: string;
+  eventTimePlaceholder: string;
+  locationLabel: string;
+  locationPlaceholder: string;
+  descriptionLabel: string;
+  descriptionPlaceholder: string;
+  themeSectionLabel: string;
+  themes: Record<EventTheme, string>;
+  organizerPanelTitle: string;
+  organizerPanelHint: string;
   defaultFeeLabel: string;
   currencyLabel: string;
   membersSectionTitle: string;
@@ -180,6 +196,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventNamePlaceholder: "例：忘年会 2026、送別会",
     eventDateLabel: "開催日（任意）",
     eventDatePlaceholder: "例：2026/12/18",
+    eventTimeLabel: "時間（任意）",
+    eventTimePlaceholder: "例：19:00〜22:00",
+    locationLabel: "場所（任意）",
+    locationPlaceholder: "例：渋谷 居酒屋○○ 3F（GoogleマップURLも可）",
+    descriptionLabel: "イベント内容・ひとこと（任意）",
+    descriptionPlaceholder: "例：今年も1年お疲れ様でした！楽しく飲んで盛り上がりましょう✨",
+    themeSectionLabel: "背景テーマ（パステルアニメーション）",
+    themes: {
+      default: "シンプル",
+      sakura: "サクラ",
+      ocean: "ミント",
+      sunset: "ピーチ",
+      lavender: "ラベンダー",
+      sparkle: "きらめき✨",
+    },
+    organizerPanelTitle: "幹事メニュー",
+    organizerPanelHint: "URL共有・CSV・マーブルルーレット・背景テーマ設定は幹事モード内で操作できます。",
     defaultFeeLabel: "1人あたりの会費",
     currencyLabel: "通貨",
     membersSectionTitle: "参加者リスト（任意・後から参加者が自分で登録可能）",
@@ -323,6 +356,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventNamePlaceholder: "예: 송년회 2026, 동아리 정모",
     eventDateLabel: "모임 날짜 (선택)",
     eventDatePlaceholder: "예: 2026-12-18",
+    eventTimeLabel: "시간 (선택)",
+    eventTimePlaceholder: "예: 19:00 ~ 22:00",
+    locationLabel: "장소 (선택)",
+    locationPlaceholder: "예: 시부야 이자카야 ○○ 3층 (지도 링크 가능)",
+    descriptionLabel: "이벤트 내용 / 안내 (선택)",
+    descriptionPlaceholder: "예: 올 한 해도 수고 많으셨습니다! 맛있게 먹고 즐겁게 놀아요✨",
+    themeSectionLabel: "배경 테마 (움직이는 파스텔)",
+    themes: {
+      default: "심플",
+      sakura: "사쿠라",
+      ocean: "민트",
+      sunset: "피치",
+      lavender: "라벤더",
+      sparkle: "반짝임✨",
+    },
+    organizerPanelTitle: "총무 메뉴",
+    organizerPanelHint: "링크 복사·CSV·마블 룰렛·배경 테마 설정은 총무 모드에서 사용할 수 있습니다.",
     defaultFeeLabel: "1인당 기본 회비",
     currencyLabel: "통화",
     membersSectionTitle: "참여자 명단 (선택 · 링크에서 직접 등록 가능)",
@@ -466,6 +516,23 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     eventNamePlaceholder: "e.g. Year-End Party 2026",
     eventDateLabel: "Date (Optional)",
     eventDatePlaceholder: "e.g. 2026-12-18",
+    eventTimeLabel: "Time (Optional)",
+    eventTimePlaceholder: "e.g. 19:00 - 22:00",
+    locationLabel: "Location (Optional)",
+    locationPlaceholder: "e.g. Shibuya Izakaya 3F (or Maps link)",
+    descriptionLabel: "Event Details (Optional)",
+    descriptionPlaceholder: "e.g. Let's celebrate the end of the year together! ✨",
+    themeSectionLabel: "Background Theme (Animated Pastel)",
+    themes: {
+      default: "Clean",
+      sakura: "Sakura",
+      ocean: "Mint",
+      sunset: "Peach",
+      lavender: "Lavender",
+      sparkle: "Sparkle✨",
+    },
+    organizerPanelTitle: "Host Controls",
+    organizerPanelHint: "Link sharing, CSV, Marble Roulette, and animated themes are available in Host Mode.",
     defaultFeeLabel: "Fee per Person",
     currencyLabel: "Currency",
     membersSectionTitle: "Participants (Optional — Self-Registration Supported)",

@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import { getEventDTO, getRawEventById, updateEventDetails } from "@/lib/db";
-import type { CurrencyCode } from "@/lib/types";
+import type { CurrencyCode, EventTheme } from "@/lib/types";
 
 const VALID_CURRENCIES = new Set<CurrencyCode>(["JPY", "KRW", "USD"]);
+const VALID_THEMES = new Set<EventTheme>([
+  "default",
+  "sakura",
+  "ocean",
+  "sunset",
+  "lavender",
+  "sparkle",
+]);
 
 export async function GET(
   _request: Request,
@@ -51,6 +59,19 @@ export async function PATCH(
     }
     if (body.eventDate !== undefined) {
       updates.eventDate = String(body.eventDate).trim().slice(0, 40);
+    }
+    if (body.eventTime !== undefined) {
+      updates.eventTime = String(body.eventTime).trim().slice(0, 60);
+    }
+    if (body.location !== undefined) {
+      updates.location = String(body.location).trim().slice(0, 200);
+    }
+    if (body.description !== undefined) {
+      updates.description = String(body.description).trim().slice(0, 1000);
+    }
+    if (body.theme !== undefined) {
+      const th = String(body.theme).toLowerCase() as EventTheme;
+      if (VALID_THEMES.has(th)) updates.theme = th;
     }
     if (body.currency !== undefined) {
       const c = String(body.currency).toUpperCase() as CurrencyCode;

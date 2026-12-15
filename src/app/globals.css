@@ -20,3 +20,70 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+@keyframes kaihiFloatSlow {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(42px, -34px, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-32px, 28px, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kaihiFloatReverse {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(-44px, 30px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(34px, -36px, 0) scale(0.94);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kaihiSparkleTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0px) scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(-16px) scale(1.2);
+  }
+}
+
+.kaihi-blob-1 {
+  animation: kaihiFloatSlow 15s ease-in-out infinite;
+}
+
+.kaihi-blob-2 {
+  animation: kaihiFloatReverse 19s ease-in-out infinite;
+}
+
+.kaihi-blob-3 {
+  animation: kaihiFloatSlow 23s ease-in-out infinite reverse;
+}
+
+.kaihi-sparkle {
+  animation: kaihiSparkleTwinkle 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kaihi-blob-1,
+  .kaihi-blob-2,
+  .kaihi-blob-3,
+  .kaihi-sparkle {
+    animation: none;
+  }
+}
