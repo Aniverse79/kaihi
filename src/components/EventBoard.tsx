@@ -1715,6 +1715,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 </div>
               </div>
 
+              <div className="space-y-4 border-t border-slate-200 pt-5">
+                {sectionOrder.filter(key => key === "members" || key === "progress").map(renderSection)}
+                {renderSection("register")}
+              </div>
+
               {/* Danger Zone: Permanently Delete Event (+ Uploaded Cover & Members) */}
               <div className="border-t border-rose-100 pt-4">
                 <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-3.5">
@@ -1733,12 +1738,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                     </span>
                   </button>
                 </div>
-              </div>
-              <div className="space-y-4 border-t border-slate-200 pt-5">
-                {sectionOrder.filter(key => key === "members" || key === "progress").map(renderSection)}
-                {renderSection("register")}
-                {renderSection("payment")}
-                {renderSection("line")}
               </div>
             </div>
         </section>
