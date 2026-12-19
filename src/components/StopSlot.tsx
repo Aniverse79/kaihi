@@ -1,11 +1,13 @@
 "use client";
 
+import { useWinners, WinnerSettings } from "./WinnerSettings";
+
 import { GameFrame } from "./GameFrame";
 import { WinnerPopup } from "./WinnerPopup";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Crown, Play, RotateCcw, Sparkles, Users, Zap } from "lucide-react";
+import { ArrowLeft, Crown, RotateCcw, Sparkles, Users } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { SLOT_DICTIONARIES } from "@/lib/slotI18n";
 import { loadSurvivors } from "@/lib/gameSurvivors";
@@ -88,15 +90,19 @@ function planStop(
 
 export function StopSlot({ event }: { event: EventDTO }) {
   const { locale } = useI18n();
+  const shared = useWinners(event);
   const [speed,setSpeed] = useState(1);
   const st = SLOT_DICTIONARIES[locale];
 
-  const allNames = useMemo(() => event.members.map((m) => m.name), [event.members]);
+  const allNames = useMemo(() => event.members.map((m) => String(m.id)), [event.members]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(allNames));
   const [survivorsFrom, setSurvivorsFrom] = useState<number | null>(null);
   const [winnersCount, setWinnersCount] = useState(3);
-  const [excludePrev, setExcludePrev] = useState(true);
-  const [history, setHistory] = useState<string[]>([]);
+  const excludePrev = shared.exclude;
+  const history = useMemo(()=>shared.winners.map(m=>String(m.id)),[shared.winners]);
+  const namesById = useMemo(()=>new Map(event.members.map(m=>[String(m.id),m.name])),[event.members]);
+  const labelFor = (id:string)=>displayGameName(namesById.get(id) ?? id);
+  const saveWinners = shared.save;
   const [skillMode, setSkillModeState] = useState(false);
   const [phase, setPhase] = useState<GamePhase>("setup");
   const [, setFrame] = useState(0);
@@ -137,7 +143,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
       if (new URLSearchParams(window.location.search).get("from") === "survivors") {
         const names = loadSurvivors(event.id);
         if (names && names.length) {
-          const valid = names.filter((n) => allNames.includes(n));
+          const valid = allNames.filter(id=>names.includes(namesById.get(id) ?? ""));
           if (valid.length) {
             setSelected(new Set(valid));
             setSurvivorsFrom(valid.length);
@@ -147,7 +153,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
     } catch {
       // ignore
     }
-  }, [event.id, allNames]);
+  }, [event.id, allNames, namesById]);
 
   const setSkillMode = (on: boolean) => {
     skillRef.current = on;
@@ -180,7 +186,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
     const rv = reviveRef.current;
     if (rv?.finalName) winners[replacement.current] = { name: rv.finalName, revived: true };
     setResults(winners);
-    setHistory((h) => [...h, ...winners.map((w) => w.name).filter((n) => !h.includes(n))]);
+    saveWinners(winners.map(w=>w.name));
     rouletteAudio.playWinnerFanfare();
     phaseRef.current = "result";
     setReachOn(false);
@@ -384,7 +390,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
     for (let i = -2; i <= 3; i++) {
       const y = (i - frac) * ROW_H;
       const dist = Math.abs(i - frac);
-      const name = displayGameName(r.list[mod(base + i, r.list.length)]);
+      const name = labelFor(r.list[mod(base + i, r.list.length)]);
       rows.push(
         <div
           key={i}
@@ -443,7 +449,100 @@ export function StopSlot({ event }: { event: EventDTO }) {
   const stoppedCount = reels.filter((r) => r.phase !== "spinning").length;
 
   return (
-    <GameFrame id={event.id} current="slot" busy={isRunning} speed={speed} setSpeed={setSpeed}>
+    <GameFrame id={event.id} current="slot" busy={isRunning} speed={speed} setSpeed={setSpeed}
+      controls={{skills:skillMode,setSkills:setSkillMode,count:pool.length,start:startGame,disabled:!shared.ready || !canStart,settings:<>
+        <WinnerSettings history={shared}/>
+              <label className="flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-800">
+        <input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>
+        {{ko:"자동 정지",ja:"自動ストップ",en:"Auto stop"}[locale]}
+      </label>
+
+        <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
+          {survivorsFrom !== null && (
+            <div className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
+              {st.fromSurvivors(survivorsFrom)}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-bold text-slate-800">{st.winnersLabel}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWinnersCount((n) => Math.max(1, n - 1))}
+                className="h-8 w-8 rounded-lg bg-slate-100 text-base font-bold text-slate-700 hover:bg-slate-200"
+              >
+                -
+              </button>
+              <span className="min-w-[2.5rem] text-center text-lg font-black tabular-nums text-indigo-700">
+                {reelCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setWinnersCount((n) => Math.min(MAX_REELS, n + 1))}
+                className="h-8 w-8 rounded-lg bg-slate-100 text-base font-bold text-slate-700 hover:bg-slate-200"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+
+
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Users className="h-4 w-4 text-indigo-600" />
+                {st.participants}
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 tabular-nums">
+                  {pool.length}
+                </span>
+              </h2>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelected(new Set(allNames))}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  {st.selectAll}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelected(new Set())}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  {st.clearAll}
+                </button>
+              </div>
+            </div>
+            <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+              {allNames.map((n, i) => {
+                const on = selected.has(n);
+                const won = excludePrev && history.includes(n);
+                return (
+                  <button
+                    key={`${n}-${i}`}
+                    type="button"
+                    onClick={() => toggleName(n)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                      won
+                        ? "bg-[#edfbe0] text-[#1e5c15] ring-1 ring-[#b5e48c] line-through"
+                        : on
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-100 text-slate-400"
+                    }`}
+                  >
+                    {labelFor(n)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!canStart && <p className="text-xs font-semibold text-amber-700">{st.notEnough}</p>}
+
+</div>
+      </>}}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md">
         <div>
           <Link
@@ -464,26 +563,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={muted} onClick={() => { rouletteAudio.setEnabled(muted); setMuted(!muted); }} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold">{muted ? "🔇 OFF" : "🔊 ON"}</button>
-          <div className="inline-flex rounded-2xl bg-slate-100 p-1" role="group" aria-label={st.modeLabel}>
-            {([false, true] as const).map((on) => (
-              <button
-                key={String(on)}
-                type="button"
-                disabled={isRunning}
-                onClick={() => setSkillMode(on)}
-                className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold transition disabled:opacity-50 sm:text-sm ${
-                  skillMode === on
-                    ? on
-                      ? "bg-fuchsia-600 text-white shadow-xs"
-                      : "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                {on && <Zap className="h-3.5 w-3.5 fill-current" />}
-                {on ? st.ability : st.simple}
-              </button>
-            ))}
-          </div>
+
         </div>
       </div>
 
@@ -491,10 +571,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
         {isRunning ? st.lockedHint : skillMode ? st.descAbility : st.descSimple}
       </p>
 
-      <label className="flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-800">
-        <input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>
-        {{ko:"자동 정지",ja:"自動ストップ",en:"Auto stop"}[locale]}
-      </label>
+      {!canStart && phase==="setup" && <p className="text-sm text-amber-800">{st.notEnough}</p>}
       {/* Slot machine */}
       <div className="relative overflow-hidden rounded-3xl border border-violet-500 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-4 shadow-xl sm:p-6">
         {reachOn && phase === "playing" && (
@@ -565,7 +642,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
                     : "bg-[#edfbe0] text-[#1e5c15] ring-[#b5e48c]"
                 }`}
               >
-                🏆 <span className="min-w-0 break-all" style={{fontSize: `clamp(0.75rem, ${55 / Math.max(10, Array.from(displayGameName(w.name)).length)}vw, 1.5rem)`}}>{displayGameName(w.name)}</span>
+                🏆 <span className="min-w-0 break-all" style={{fontSize: `clamp(0.75rem, ${55 / Math.max(10, Array.from(labelFor(w.name)).length)}vw, 1.5rem)`}}>{labelFor(w.name)}</span>
                 {w.revived && (
                   <span className="rounded-full bg-fuchsia-600 px-2 py-0.5 text-[10px] font-black text-white">
                     {st.reviveBadge}
@@ -583,132 +660,11 @@ export function StopSlot({ event }: { event: EventDTO }) {
               <RotateCcw className="h-4 w-4" />
               {st.again}
             </button>
-            <WinnerPopup event={event} game="slot" replay={resetToSetup} winners={results.map(row => row.name)} />
+            <WinnerPopup event={event} game="slot" replay={resetToSetup} winners={results.map(row => namesById.get(row.name) ?? row.name)} />
           </div>
         </div>
       )}
 
-      {/* Setup */}
-      {phase === "setup" && (
-        <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          {survivorsFrom !== null && (
-            <div className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
-              {st.fromSurvivors(survivorsFrom)}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-bold text-slate-800">{st.winnersLabel}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setWinnersCount((n) => Math.max(1, n - 1))}
-                className="h-8 w-8 rounded-lg bg-slate-100 text-base font-bold text-slate-700 hover:bg-slate-200"
-              >
-                -
-              </button>
-              <span className="min-w-[2.5rem] text-center text-lg font-black tabular-nums text-indigo-700">
-                {reelCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => setWinnersCount((n) => Math.min(MAX_REELS, n + 1))}
-                className="h-8 w-8 rounded-lg bg-slate-100 text-base font-bold text-slate-700 hover:bg-slate-200"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-amber-900">
-              <input
-                type="checkbox"
-                checked={excludePrev}
-                onChange={(e) => setExcludePrev(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
-              />
-              {st.excludePrev}
-              {history.length > 0 && (
-                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] tabular-nums">
-                  {history.length}
-                </span>
-              )}
-            </label>
-            {history.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setHistory([])}
-                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-              >
-                {st.resetHistory}
-              </button>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                <Users className="h-4 w-4 text-indigo-600" />
-                {st.participants}
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 tabular-nums">
-                  {pool.length}
-                </span>
-              </h2>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelected(new Set(allNames))}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {st.selectAll}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelected(new Set())}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {st.clearAll}
-                </button>
-              </div>
-            </div>
-            <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
-              {allNames.map((n, i) => {
-                const on = selected.has(n);
-                const won = excludePrev && history.includes(n);
-                return (
-                  <button
-                    key={`${n}-${i}`}
-                    type="button"
-                    onClick={() => toggleName(n)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                      won
-                        ? "bg-[#edfbe0] text-[#1e5c15] ring-1 ring-[#b5e48c] line-through"
-                        : on
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-400"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {!canStart && <p className="text-xs font-semibold text-amber-700">{st.notEnough}</p>}
-
-          <button
-            type="button"
-            disabled={!canStart}
-            onClick={startGame}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-base font-extrabold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Play className="h-5 w-5 fill-current" />
-            {st.start}
-          </button>
-        </div>
-      )}
       <style jsx global>{`
         @keyframes slot-shake { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
         @keyframes slot-pop { from { opacity: 0; transform: scale(.94); } }

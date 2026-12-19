@@ -1,5 +1,7 @@
 "use client";
 
+import { useWinners, WinnerSettings } from "./WinnerSettings";
+
 import { Fireworks } from "./WinnerPopup";
 import { GameSwitch } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
@@ -124,6 +126,7 @@ function getBodyMeta(body: Matter.Body): Partial<ObstaclePlugin> {
 
 export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: boolean }) {
   const { locale } = useI18n();
+  const shared = useWinners(event);
   const rt = ROULETTE_DICTIONARIES[locale];
 
   // Roster state seeded from Kaihi event members
@@ -210,11 +213,13 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       return next;
     });
   };
-  const [excludeWinners, setExcludeWinners] = useState(!all);
-  const [wonKeys, setWonKeys] = useState<string[]>([]);
+  const [guestWinners,setGuestWinners] = useState<string[]>([]);
+  const wonKeys = useMemo(()=>[...guestWinners,...shared.winners.map(m=>"m-"+m.id)],[guestWinners,shared.winners]);
+  const excludeWinners = shared.exclude;
+  const saveWinners = shared.save;
   const [allWinners, setAllWinners] = useState<LeaderboardItem[]>([]);
   const selectWinners = () => {
-    setExcludeWinners(false);
+    shared.includeOnce();
     setMemberFilter("all");
     setGenderFilter("all");
     setRoster(prev => prev.map(r => ({...r, selected: wonKeys.includes(r.key)})));
@@ -997,7 +1002,9 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                   unique.push({id:result.id, color:result.color, name: rosterNameRef.current.get(key) ?? result.name, rank:unique.length+1, finished:true});
                 }
                 setAllWinners(unique);
-                setWonKeys(prev => Array.from(new Set([...prev,...keys])));
+                const ids = [...keys].filter(key=>key.startsWith("m-")).map(key=>key.slice(2));
+                if (ids.length) saveWinners(ids);
+                setGuestWinners(prev=>Array.from(new Set([...prev,...[...keys].filter(key=>key.startsWith("g-"))])));
                 window.setTimeout(() => {
                   setShowWinnerModal(true);
                 }, 900);
@@ -1250,7 +1257,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   }, [cleanupPhysics]);
 
   const startRace = () => {
-    if (activeMarbleSpecs.length < 2) return;
+    if (!shared.ready || activeMarbleSpecs.length < 2) return;
     setShowWinnerModal(false);
     setWinner(null);
     setRaceProgressPct(0);
@@ -1582,11 +1589,12 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
             </span>
           </div>
 
+          <WinnerSettings history={shared} disabled={isRunning} onReset={()=>setGuestWinners([])}/>
           {all ? (
             <div className="mt-4">
               <strong className="text-xs text-indigo-600">FREE FOR ALL</strong>
               <div className="mt-3 flex max-h-80 flex-wrap gap-2 overflow-auto">
-                {roster.map(r => <span key={r.key} className="rounded-full bg-slate-100 px-3 py-1 text-xs">{r.name}</span>)}
+                {roster.filter(r=>r.selected && (!excludeWinners || !wonKeys.includes(r.key))).map(r => <span key={r.key} className="rounded-full bg-slate-100 px-3 py-1 text-xs">{r.name}</span>)}
               </div>
             </div>
           ) : <>
@@ -1675,40 +1683,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
             <span className="w-full text-[11px] text-sky-800/80">{event.isOrganizer ? rt.genderHint : rt.privateGenderHint}</span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-amber-900">
-              <input
-                type="checkbox"
-                checked={excludeWinners}
-                disabled={isRunning}
-                onChange={(e) => setExcludeWinners(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
-              />
-              {rt.noRepeatWinners}
-              {wonKeys.length > 0 && (
-                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] tabular-nums">
-                  {wonKeys.length}
-                </span>
-              )}
-            </label>
-            {wonKeys.length > 0 && (
-              <button type="button" disabled={isRunning} onClick={selectWinners}
-                className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-bold text-amber-900">
-                {rt.selectWinners}
-              </button>
-            )}
-            {wonKeys.length > 0 && (
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => setWonKeys([])}
-                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-              >
-                {rt.resetWinners}
-              </button>
-            )}
-          </div>
-
+          {wonKeys.length>0 && <button type="button" disabled={isRunning} onClick={selectWinners} className="mt-2 rounded-lg border bg-white px-3 py-2 text-xs font-bold">{rt.selectWinners}</button>}
           {/* Participant Chips with ×N weight stepper */}
           <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
             {visibleRoster.length === 0 ? (
@@ -2026,7 +2001,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
           {phase === "idle" && (
             <button
               type="button"
-              disabled={totalMarbles < 2}
+              disabled={!shared.ready || totalMarbles < 2}
               onClick={startRace}
               className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-7 py-3.5 text-base font-extrabold text-white shadow-lg shadow-indigo-600/40 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
             >

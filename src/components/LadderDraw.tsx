@@ -1,5 +1,7 @@
 "use client";
 
+import { PlayerPicker, useWinners, WinnerSettings } from "./WinnerSettings";
+
 import "./ladder.css";
 import { GameFrame } from "./GameFrame";
 import { WinnerPopup } from "./WinnerPopup";
@@ -103,6 +105,7 @@ function position(path: Point[], progress: number) {
 
 export function LadderDraw({ event }: { event: EventDTO }) {
   const { locale } = useI18n();
+  const shared = useWinners(event);
   const [speed,setSpeed] = useState(1);
   const t = ladderLabels[locale];
   const [incoming, setIncoming] = useState<string[] | null>(null);
@@ -125,14 +128,17 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     return () => cancelAnimationFrame(frame.current);
   }, [event.id]);
 
+  const [frozen,setFrozen] = useState<EventDTO["members"] | null>(null);
+  const available = frozen ?? shared.eligible;
   const groups = useMemo(() => {
-    const members = incoming === null ? event.members : event.members.filter(m => incoming.includes(m.name));
+    const members = incoming === null ? available : available.filter(m => incoming.includes(m.name));
     const number = Math.ceil(members.length / 12);
     // Distribute the remainder so a nearly full last group does not leave a single player alone.
     return Array.from({length: number}, (_, i) =>
       members.slice(Math.floor(i * members.length / number), Math.floor((i + 1) * members.length / number)));
-  }, [event.members, incoming]);
+  }, [available, incoming]);
   const members = groups[group] ?? [];
+  useEffect(()=>{if(group>=groups.length && group!==0) setGroup(0);},[group,groups.length]);
   const board = active ?? rounds[group];
   const time = active ? progress : board ? board.first : 0;
   const complete = groups.length > 0 && groups.every((_, i) => Boolean(rounds[i]));
@@ -149,6 +155,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     const round = makeRound(members.length, skills, dense);
     rouletteAudio.setEnabled(!muted);
     rouletteAudio.playCountdown(3);
+    setFrozen(available);
     setActive(round);
     setProgress(0);
     const began = performance.now();
@@ -164,6 +171,8 @@ export function LadderDraw({ event }: { event: EventDTO }) {
         frame.current = requestAnimationFrame(animate);
       } else {
         rouletteAudio.playWinnerFanfare();
+        const winner = round.finish.indexOf(round.ranks.indexOf(0));
+        shared.save([String(members[winner].id)]);
         setLastGroup(group);
         setRounds(previous => ({ ...previous, [group]: round }));
         setActive(null);
@@ -206,7 +215,16 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     : board?.swap && time >= board.swapTime && time < board.swapTime + 0.19 ? t.swap : "";
 
   return (
-    <GameFrame id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}>
+    <GameFrame id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}
+      controls={{skills,setSkills,count:members.length,disabled:!shared.ready || Boolean(rounds[group]),start,
+        settings:<><WinnerSettings history={shared}/>
+                    <label className="flex items-center gap-2 text-sm font-bold text-indigo-800">
+            <input type="checkbox" disabled={Boolean(active)} checked={dense} onChange={e=>setDense(e.target.checked)}/>
+            {{ko:"초복잡 사다리 · 24단",ja:"超複雑コース · 24段",en:"Expert ladder · 24 levels"}[locale]}
+          </label>
+
+          <PlayerPicker history={shared} locked={Boolean(frozen)} players={event.members.filter(m=>!incoming || incoming.includes(m.name))}/>
+        </>}}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-slate-900 to-indigo-900 p-5 text-white">
         <div>
           <Link href={"/e/" + event.id} className="text-sm text-sky-200">← {t.back}</Link>
@@ -214,8 +232,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
           <p className="text-sm text-slate-300">{event.title}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {members.length>0 && !rounds[group] && <button type="button" disabled={Boolean(active)} onClick={start} className="rounded-xl bg-amber-300 px-5 py-2 font-black text-slate-950 disabled:opacity-50">{t.start}</button>}
-          <button type="button" disabled={Boolean(active)} aria-pressed={skills} onClick={() => setSkills(!skills)} className="rounded-xl bg-indigo-600 px-4 py-2 font-bold disabled:opacity-60">{skills ? t.skill : t.simple}</button>
+
           <button type="button" aria-pressed={muted} onClick={() => { rouletteAudio.setEnabled(muted); setMuted(!muted); }} className="rounded-xl bg-slate-700 px-4 py-2 font-bold">{muted ? "🔇 OFF" : "🔊 ON"}</button>
         </div>
       </header>
@@ -223,10 +240,6 @@ export function LadderDraw({ event }: { event: EventDTO }) {
       {!members.length ? <p className="rounded-xl bg-white p-5">{t.empty}</p> : (
         <div className="ladder-panel space-y-3 rounded-3xl border border-indigo-100 bg-white p-3 shadow-sm sm:p-5">
           <div className="ladder-options space-y-1">
-          <label className="flex items-center gap-2 text-sm font-bold text-indigo-800">
-            <input type="checkbox" disabled={Boolean(active)} checked={dense} onChange={e=>setDense(e.target.checked)}/>
-            {{ko:"초복잡 사다리 · 24단",ja:"超複雑コース · 24段",en:"Expert ladder · 24 levels"}[locale]}
-          </label>
           <nav className="flex flex-wrap gap-2">
             {groups.map((people,i) => (
               <button key={i} type="button" disabled={Boolean(active)} aria-pressed={i === group} onClick={() => { setGroup(i); setFollow(null); }}
@@ -298,8 +311,8 @@ export function LadderDraw({ event }: { event: EventDTO }) {
           <label className="flex items-center gap-2 text-sm font-bold">{t.count}
             <input type="number" min={1} max={ranking.length} value={count} onChange={e => setAdvance(Math.max(1, Math.min(ranking.length, Number(e.target.value))))} className="w-20 rounded-lg border px-2 py-1" />
           </label>
-          <WinnerPopup event={event} game="ladder" replay={()=>{setRounds({});setGroup(0);setFollow(null);setAdvance(null);}} winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
-          <button type="button" onClick={() => { setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
+          <WinnerPopup event={event} game="ladder" replay={()=>{setFrozen(null);setRounds({});setGroup(0);setFollow(null);setAdvance(null);}} winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
+          <button type="button" onClick={() => { setFrozen(null);setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
         </footer>
       ) : members.length > 0 && <p className="text-sm text-slate-600">{t.pending}</p>}
     </GameFrame>
