@@ -119,6 +119,7 @@ export async function POST(request: Request) {
       theme,
       coverIcon,
       customCover,
+      allowSelfCheckIn: body.allowSelfCheckIn === true,
       collectGender,
       hideAmounts,
       sectionOrder,

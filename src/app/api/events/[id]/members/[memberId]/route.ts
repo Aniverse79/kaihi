@@ -2,6 +2,7 @@ import { parseGender } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import {
+  checkInParticipant,
   deleteMember,
   getEventDTO,
   getRawEventById,
@@ -11,6 +12,27 @@ import type { PaymentMethod, PaymentStatus } from "@/lib/types";
 
 const VALID_STATUSES = new Set<PaymentStatus>(["unpaid", "reported", "confirmed"]);
 const VALID_METHODS = new Set<PaymentMethod>(["", "paypay", "bank", "cash", "other"]);
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string; memberId: string }> }
+) {
+  const { id, memberId } = await context.params;
+  const numId = Number(memberId);
+  const body = await request.json().catch(() => null);
+  if (!Number.isSafeInteger(numId) || body?.attended !== true || Object.keys(body).length !== 1) {
+    return NextResponse.json({ error: "INVALID_CHECK_IN" }, { status: 400 });
+  }
+  await checkInParticipant(id, numId);
+  const event = await getEventDTO(id, false);
+  if (!event?.allowSelfCheckIn) {
+    return NextResponse.json({ error: "CHECK_IN_DISABLED" }, { status: 403 });
+  }
+  if (!event.members.some(m => m.id === numId && m.attended)) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+  return NextResponse.json({ event });
+}
 
 export async function PATCH(
   request: Request,

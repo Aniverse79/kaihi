@@ -147,6 +147,7 @@ async function getPgPool(): Promise<Pool> {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS allow_self_check_in INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE events ADD COLUMN IF NOT EXISTS collect_gender INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE members ADD COLUMN IF NOT EXISTS attended INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE members ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
@@ -254,6 +255,9 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("custom_cover")) {
     db.exec("ALTER TABLE events ADD COLUMN custom_cover TEXT NOT NULL DEFAULT ''");
   }
+  if (!colNames.has("allow_self_check_in")) {
+    db.exec("ALTER TABLE events ADD COLUMN allow_self_check_in INTEGER NOT NULL DEFAULT 0");
+  }
   if (!colNames.has("collect_gender")) {
     db.exec("ALTER TABLE events ADD COLUMN collect_gender INTEGER NOT NULL DEFAULT 0");
   }
@@ -303,6 +307,7 @@ export interface RawEventRow {
   theme: string;
   cover_icon: string;
   custom_cover: string;
+  allow_self_check_in: number;
   collect_gender: number;
   hide_amounts: number;
   section_order: string;
@@ -432,10 +437,11 @@ export async function getEventDTO(
       .all(eventId) as unknown as RawMemberRow[];
   }
 
+  const allowSelfCheckIn = Boolean(Number(raw.allow_self_check_in));
   const collectGender = Boolean(Number(raw.collect_gender));
   const members = memberRows.map(row => {
     const member = mapMember(row);
-    if (!isOrganizer) delete member.attended;
+    if (!isOrganizer && !allowSelfCheckIn) delete member.attended;
     if (!isOrganizer || !collectGender) delete member.gender;
     return member;
   });
@@ -451,6 +457,7 @@ export async function getEventDTO(
     theme: (raw.theme || "default") as EventTheme,
     coverIcon: (raw.cover_icon || "none") as EventCoverId,
     customCover: raw.custom_cover || "",
+    allowSelfCheckIn,
     collectGender,
     hideAmounts: Boolean(Number(raw.hide_amounts || 0)),
     sectionOrder: normalizeSectionOrder(raw.section_order),
@@ -479,6 +486,7 @@ export interface CreateEventInput {
   theme: EventTheme;
   coverIcon: EventCoverId;
   customCover: string;
+  allowSelfCheckIn: boolean;
   collectGender: boolean;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
@@ -513,8 +521,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           id, title, event_date, event_time, location, location_url, description,
           theme, cover_icon, custom_cover, hide_amounts, section_order,
           currency, default_amount, bank_info, paypay_info, payment_note,
-          line_url, line_note, pin_hash, created_at, updated_at, collect_gender
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
+          line_url, line_note, pin_hash, created_at, updated_at, collect_gender, allow_self_check_in
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
         [
           slug,
           input.title,
@@ -539,6 +547,7 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           now,
           now,
           input.collectGender ? 1 : 0,
+          input.allowSelfCheckIn ? 1 : 0,
         ]
       );
 
@@ -571,8 +580,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
         id, title, event_date, event_time, location, location_url, description,
         theme, cover_icon, custom_cover, hide_amounts, section_order,
         currency, default_amount, bank_info, paypay_info, payment_note,
-        line_url, line_note, pin_hash, created_at, updated_at, collect_gender
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        line_url, line_note, pin_hash, created_at, updated_at, collect_gender, allow_self_check_in
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
@@ -596,7 +605,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       input.pinHash,
       now,
       now,
-      input.collectGender ? 1 : 0
+      input.collectGender ? 1 : 0,
+      input.allowSelfCheckIn ? 1 : 0
     );
 
     const insertMember = db.prepare(
@@ -630,6 +640,7 @@ export async function updateEventDetails(
     theme?: EventTheme;
     coverIcon?: EventCoverId;
     customCover?: string;
+    allowSelfCheckIn?: boolean;
     collectGender?: boolean;
     hideAmounts?: boolean;
     sectionOrder?: EventSectionKey[];
@@ -684,7 +695,7 @@ export async function updateEventDetails(
            location_url = $5, description = $6, theme = $7, cover_icon = $8,
            custom_cover = $9, hide_amounts = $10, section_order = $11, currency = $12,
            default_amount = $13, bank_info = $14, paypay_info = $15,
-           payment_note = $16, line_url = $17, line_note = $18, updated_at = $19, collect_gender = $21
+           payment_note = $16, line_url = $17, line_note = $18, updated_at = $19, collect_gender = $21, allow_self_check_in = $22
        WHERE id = $20`,
       [
         nextTitle,
@@ -708,6 +719,7 @@ export async function updateEventDetails(
         now,
         eventId,
         Number(updates.collectGender ?? existing.collect_gender),
+        Number(updates.allowSelfCheckIn ?? existing.allow_self_check_in),
       ]
     );
     return;
@@ -720,7 +732,7 @@ export async function updateEventDetails(
          location_url = ?, description = ?, theme = ?, cover_icon = ?,
          custom_cover = ?, hide_amounts = ?, section_order = ?, currency = ?,
          default_amount = ?, bank_info = ?, paypay_info = ?,
-         payment_note = ?, line_url = ?, line_note = ?, updated_at = ?, collect_gender = ?
+         payment_note = ?, line_url = ?, line_note = ?, updated_at = ?, collect_gender = ?, allow_self_check_in = ?
      WHERE id = ?`
   ).run(
     nextTitle,
@@ -743,6 +755,7 @@ export async function updateEventDetails(
     nextLineNote,
     now,
     Number(updates.collectGender ?? existing.collect_gender),
+    Number(updates.allowSelfCheckIn ?? existing.allow_self_check_in),
     eventId
   );
 }
@@ -973,6 +986,22 @@ export async function cancelMemberReport(
 
   return getMemberById(eventId, memberId);
 }
+// Check the setting in the write itself so a stale page cannot bypass a disabled switch.
+export async function checkInParticipant(eventId: string, memberId: number) {
+  const sql = `UPDATE members SET attended = 1, updated_at = ?
+    WHERE event_id = ? AND id = ? AND attended = 0
+    AND EXISTS (SELECT 1 FROM events WHERE id = members.event_id AND allow_self_check_in = 1)`;
+  const params = [new Date().toISOString(), eventId, memberId];
+  if (getPostgresUrl()) {
+    const pool = await getPgPool();
+    let index = 0;
+    await pool.query(sql.replace(/\?/g, () => "$" + ++index), params);
+  } else {
+    const db = await getSqliteDb();
+    db.prepare(sql).run(...params);
+  }
+}
+
 
 export async function updateMemberByOrganizer(
   eventId: string,

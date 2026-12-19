@@ -117,6 +117,7 @@ export async function PATCH(
         return NextResponse.json({ error: code }, { status: 400 });
       }
     }
+    if (typeof body.allowSelfCheckIn === "boolean") updates.allowSelfCheckIn = body.allowSelfCheckIn;
     if (typeof body.collectGender === "boolean") updates.collectGender = body.collectGender;
     if (body.hideAmounts !== undefined) {
       updates.hideAmounts = Boolean(body.hideAmounts);

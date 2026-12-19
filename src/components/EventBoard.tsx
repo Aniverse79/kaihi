@@ -307,13 +307,13 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     setBusyMemberId(member.id);
     try {
       const res = await fetch(`/api/events/${event.id}/members/${member.id}`, {
-        method: "PATCH",
+        method: event.isOrganizer ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
       });
       if (!res.ok) throw new Error("Member update failed");
       const data = await res.json();
-      setEvent(current => current.isOrganizer ? data.event : current);
+      setEvent(current => current.isOrganizer === data.event.isOrganizer ? data.event : current);
       setGenderMenu(null);
     } catch {
       setFailedMember(member.id);
@@ -996,19 +996,25 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                             </span>
                           )}
                         </div>
-                        {event.isOrganizer && (
-                          <button
-                            type="button"
-                            aria-pressed={!!m.attended}
-                            aria-label={m.name + " · " + (m.attended ? t.undoAttendance : t.checkIn)}
-                            title={m.attended ? t.undoAttendance : t.checkIn}
-                            disabled={busyMemberId !== null}
-                            onClick={() => quickUpdate(m, { attended: !m.attended })}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 text-xs font-bold text-teal-800 transition hover:bg-teal-50 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white disabled:opacity-60"
-                          >
-                            {m.attended ? <CheckCircle2 className="size-4" /> : <Circle className="size-4" />}
-                            {m.attended ? t.attended : t.checkIn}
-                          </button>
+                        {(event.isOrganizer || event.allowSelfCheckIn) && (
+                          <div onClick={e => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              aria-pressed={!!m.attended}
+                              aria-label={m.name + " · " + (m.attended ? (event.isOrganizer ? t.undoAttendance : t.attended) : t.checkIn)}
+                              title={m.attended && event.isOrganizer ? t.undoAttendance : undefined}
+                              disabled={busyMemberId !== null || (!event.isOrganizer && m.attended)}
+                              onClick={e => {
+                                e.stopPropagation();
+                                if (!event.isOrganizer && !window.confirm(m.name + "\n" + t.confirmCheckIn)) return;
+                                quickUpdate(m, { attended: !m.attended });
+                              }}
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 text-xs font-bold text-teal-800 transition hover:bg-teal-50 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white disabled:opacity-60"
+                            >
+                              {m.attended ? <CheckCircle2 className="size-4" /> : <Circle className="size-4" />}
+                              {m.attended ? t.attended : t.checkIn}
+                            </button>
+                          </div>
                         )}
 
                         <div

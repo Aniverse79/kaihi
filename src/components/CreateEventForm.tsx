@@ -53,6 +53,7 @@ export function CreateEventForm() {
   const [customCover, setCustomCover] = useState("");
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [theme, setTheme] = useState<EventTheme>("default");
+  const [allowSelfCheckIn, setAllowSelfCheckIn] = useState(false);
   const [collectGender, setCollectGender] = useState(false);
   const [hideAmounts, setHideAmounts] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
@@ -206,6 +207,7 @@ export function CreateEventForm() {
           coverIcon,
           customCover,
           theme,
+          allowSelfCheckIn,
           collectGender,
           hideAmounts,
           currency,
@@ -520,6 +522,13 @@ export function CreateEventForm() {
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-700">
+          <span>
+            {t.selfCheckIn}
+            <span className="mt-1 block text-xs font-normal text-slate-500">{t.selfCheckInHint}</span>
+          </span>
+          <input type="checkbox" checked={allowSelfCheckIn} onChange={e => setAllowSelfCheckIn(e.target.checked)} />
+        </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-700">
           {t.genderOption}
           <input type="checkbox" checked={collectGender} onChange={e => setCollectGender(e.target.checked)} />

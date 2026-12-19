@@ -74,6 +74,9 @@ export interface Dictionary {
   themes: Record<EventTheme, string>;
   genderOption: string;
   genderHint: string;
+  selfCheckIn: string;
+  selfCheckInHint: string;
+  confirmCheckIn: string;
   checkIn: string;
   attended: string;
   undoAttendance: string;
@@ -295,6 +298,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "性別の選択を有効にする",
     genderHint: "性別（任意・幹事のみ閲覧可）",
+    selfCheckIn: "参加者の出席チェックを許可",
+    selfCheckInHint: "リンクを知っている人は全員の出席状況を確認し、誰の出席でも登録できます。取消は幹事のみです。",
+    confirmCheckIn: "この名前で出席を登録しますか？ 取消は幹事のみです。",
     checkIn: "出席確認",
     attended: "出席済み",
     undoAttendance: "出席を取り消す",
@@ -523,6 +529,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "성별 선택 사용",
     genderHint: "성별 (선택 사항 · 간사만 확인 가능)",
+    selfCheckIn: "개인 출석 체크 허용",
+    selfCheckInHint: "링크가 있는 사람은 누구나 전체 출석 현황을 보고 다른 사람의 출석도 등록할 수 있습니다. 취소는 간사만 가능합니다.",
+    confirmCheckIn: "이 이름으로 출석하시겠어요? 취소는 간사만 할 수 있습니다.",
     checkIn: "출석 체크",
     attended: "출석 완료",
     undoAttendance: "출석 취소",
@@ -751,6 +760,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "Enable gender selection",
     genderHint: "Gender (optional, organizer only)",
+    selfCheckIn: "Allow participant check-in",
+    selfCheckInHint: "Anyone with the link can see attendance and check in any participant. Only organizers can undo check-ins.",
+    confirmCheckIn: "Check in under this name? Only the organizer can undo this.",
     checkIn: "Check in",
     attended: "Checked in",
     undoAttendance: "Undo check-in",

@@ -84,6 +84,7 @@ export interface EventDTO {
   theme: EventTheme;
   coverIcon: EventCoverId;
   customCover: string;
+  allowSelfCheckIn: boolean;
   collectGender: boolean;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
