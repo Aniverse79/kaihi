@@ -1,5 +1,6 @@
 "use client";
 
+import { GameSwitch } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1859,6 +1860,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <GameSwitch current={all ? "roulette?mode=all" : "roulette"} id={event.id} busy={isRunning}/>
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}

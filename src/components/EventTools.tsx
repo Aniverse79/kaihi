@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Dices, Flag, Gamepad2, LayoutGrid, ListTree, Timer } from "lucide-react";
+import { ArrowUpRight, Dices, Flag, Gamepad2, LayoutGrid, ListTree, Timer, Disc3 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { seatLabels } from "@/lib/seatLabels";
 import { SLOT_DICTIONARIES } from "@/lib/slotI18n";
@@ -15,6 +15,9 @@ export function EventTools({ id, admin }: { id: string; admin: boolean }) {
       icon: LayoutGrid, tone: "bg-teal-100 text-teal-800" },
     { category: "games", path: "roulette", title: t.gameCardTitle, description: t.gameCardButton,
       icon: Dices, tone: "bg-violet-100 text-violet-700" },
+    { category: "games", path: "wheel", title: {ko:"원판 룰렛",ja:"名前ルーレット",en:"Name Wheel"}[locale],
+      description: {ko:"이름 원판을 돌려 한 명씩 추첨",ja:"名前の入ったルーレットで一人ずつ抽選",en:"Spin to pick one player at a time"}[locale],
+      icon: Disc3, tone: "bg-amber-100 text-amber-800" },
     { category: "games", path: "slot", title: slot.cardTitle, description: slot.cardDesc,
       icon: Gamepad2, tone: "bg-rose-100 text-rose-700" },
     { category: "games", path: "ladder", title: ladderLabels[locale].title, description: ladderLabels[locale].desc,

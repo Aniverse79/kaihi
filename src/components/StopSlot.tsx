@@ -1,5 +1,6 @@
 "use client";
 
+import { GameFrame } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -87,6 +88,7 @@ function planStop(
 
 export function StopSlot({ event }: { event: EventDTO }) {
   const { locale } = useI18n();
+  const [speed,setSpeed] = useState(1);
   const st = SLOT_DICTIONARIES[locale];
 
   const allNames = useMemo(() => event.members.map((m) => m.name), [event.members]);
@@ -99,6 +101,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
   const [phase, setPhase] = useState<GamePhase>("setup");
   const [, setFrame] = useState(0);
   const [results, setResults] = useState<Array<{ name: string; revived: boolean }>>([]);
+  const [auto,setAuto] = useState(false);
   const [reachOn, setReachOn] = useState(false);
   const [muted, setMuted] = useState(false);
   const tickRef = useRef(0);
@@ -257,6 +260,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
         if (stepReel(rv, dt, now)) justStopped = true;
       }
       if (justStopped) rouletteAudio.playFinishTick();
+      if (justStopped && skillRef.current && reelsRef.current.filter(r=>r.phase==="spinning").length===1) rouletteAudio.playLauncher();
       if (now - tickRef.current > 95 && (rv?.phase === "spinning" || reelsRef.current.some(r => r.phase === "spinning"))) {
         tickRef.current = now;
         rouletteAudio.playPegClink(0.2);
@@ -295,7 +299,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
     settledAt.current = null;
     pendingChange.current = false;
     poolRef.current = pool;
-    reelsRef.current = Array.from({ length: reelCount }, () => makeReel(pool));
+    reelsRef.current = Array.from({ length: reelCount }, () => makeReel(pool, BASE_SPEED * speed));
     reviveRef.current = null;
     nextStopRef.current = 0;
     reservedRef.current = new Set();
@@ -338,7 +342,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space" && phaseRef.current === "playing") {
+      if (!(e.target instanceof HTMLSelectElement) && !e.repeat && e.code === "Space" && phaseRef.current === "playing") {
         e.preventDefault();
         pressStop();
       }
@@ -346,6 +350,12 @@ export function StopSlot({ event }: { event: EventDTO }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pressStop]);
+
+  useEffect(() => {
+    if (!auto || phase !== "playing") return;
+    const timer = window.setInterval(pressStop, 1450 / speed);
+    return () => window.clearInterval(timer);
+  }, [auto, phase, pressStop, speed]);
 
   const resetToSetup = () => {
     phaseRef.current = "setup";
@@ -433,7 +443,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
   const stoppedCount = reels.filter((r) => r.phase !== "spinning").length;
 
   return (
-    <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-3xl -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
+    <GameFrame id={event.id} current="slot" busy={isRunning} speed={speed} setSpeed={setSpeed}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md">
         <div>
           <Link
@@ -481,6 +491,10 @@ export function StopSlot({ event }: { event: EventDTO }) {
         {isRunning ? st.lockedHint : skillMode ? st.descAbility : st.descSimple}
       </p>
 
+      <label className="flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-800">
+        <input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>
+        {{ko:"자동 정지",ja:"自動ストップ",en:"Auto stop"}[locale]}
+      </label>
       {/* Slot machine */}
       <div className="relative overflow-hidden rounded-3xl border border-violet-500 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-4 shadow-xl sm:p-6">
         {reachOn && phase === "playing" && (
@@ -702,6 +716,6 @@ export function StopSlot({ event }: { event: EventDTO }) {
         @media (prefers-reduced-motion: no-preference) { .slot-shake { animation: slot-shake .2s infinite; } .slot-pop { animation: slot-pop .35s ease-out; } .slot-confetti { animation: slot-confetti 1.2s both; } }
         @media (prefers-reduced-motion: reduce) { .slot-confetti { display: none; } }
       `}</style>
-    </div>
+    </GameFrame>
   );
 }

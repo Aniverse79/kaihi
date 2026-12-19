@@ -1,5 +1,6 @@
 "use client";
 
+import { GameFrame } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
 
 import Link from "next/link";
@@ -26,11 +27,16 @@ const duration = 5800;
 const bombAt = 0.44;
 const swapAt = 0.76;
 
-function makeRound(count: number, abilities: boolean): Round {
+function makeRound(count: number, abilities: boolean, dense: boolean): Round {
   const rungs: Rung[] = count < 2 ? [] : Array.from({ length: 8 }, (_, row) => ({
     y: 0.08 + row * 0.105,
     lane: Math.floor(Math.random() * (count - 1)),
   }));
+  if (dense && count > 1) {
+    for (const y of [0.13,0.235,0.34,0.55,0.655,0.87]) {
+      rungs.push({y, lane: Math.floor(Math.random()*(count-1))});
+    }
+  }
   if (abilities && count > 1) {
     rungs.push({ y: bombAt, lane: Math.floor(Math.random() * (count - 1)), bomb: true });
   }
@@ -72,6 +78,7 @@ function position(path: Point[], progress: number) {
 
 export function LadderDraw({ event }: { event: EventDTO }) {
   const { locale } = useI18n();
+  const [speed,setSpeed] = useState(1);
   const t = ladderLabels[locale];
   const [incoming, setIncoming] = useState<string[] | null>(null);
   const [group, setGroup] = useState(0);
@@ -79,6 +86,8 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   const [muted, setMuted] = useState(false);
   const [rounds, setRounds] = useState<Record<number, Round>>({});
   const [active, setActive] = useState<Round | null>(null);
+  const [follow,setFollow] = useState<number | null>(null);
+  const [dense,setDense] = useState(false);
   const [progress, setProgress] = useState(0);
   const [advance, setAdvance] = useState<number | null>(null);
   const frame = useRef(0);
@@ -110,7 +119,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
 
   const start = () => {
     if (active || rounds[group] || !members.length) return;
-    const round = makeRound(members.length, skills);
+    const round = makeRound(members.length, skills, dense);
     rouletteAudio.setEnabled(!muted);
     rouletteAudio.playCountdown(3);
     setActive(round);
@@ -118,8 +127,9 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     const began = performance.now();
     let lastStep = 0;
     const animate = (now: number) => {
-      const next = Math.min(1, (now - began) / duration);
+      const next = Math.min(1, (now - began) * speed / duration);
       setProgress(next);
+      if (round.rungs.some(r=>r.y>lastStep && r.y<=next)) rouletteAudio.playPegClink(0.55);
       if (round.swap && lastStep < bombAt && next >= bombAt) rouletteAudio.playSuperBounce();
       if (round.swap && lastStep < swapAt && next >= swapAt) rouletteAudio.playLauncher();
       lastStep = next;
@@ -139,7 +149,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     : board?.swap && time >= swapAt && time < swapAt + 0.19 ? t.swap : "";
 
   return (
-    <section className="relative left-1/2 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 space-y-4">
+    <GameFrame id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-slate-900 to-indigo-900 p-5 text-white">
         <div>
           <Link href={"/e/" + event.id} className="text-sm text-sky-200">← {t.back}</Link>
@@ -154,9 +164,14 @@ export function LadderDraw({ event }: { event: EventDTO }) {
 
       {!members.length ? <p className="rounded-xl bg-white p-5">{t.empty}</p> : (
         <div className="space-y-3 rounded-3xl border border-indigo-100 bg-white p-3 shadow-sm sm:p-5">
+          <label className="flex items-center gap-2 text-sm font-bold text-indigo-800">
+            <input type="checkbox" disabled={Boolean(active)} checked={dense} onChange={e=>setDense(e.target.checked)}/>
+            {{ko:"복잡한 사다리 · 가로줄 6개 추가",ja:"難しいコース · 横線を6本追加",en:"Extra crossings · 6 more rungs"}[locale]}
+          </label>
+          <p className="text-xs text-slate-600">{{ko:"이름을 누르면 경로가 강조됩니다.",ja:"名前を押すとコマが光ります。",en:"Tap a name to highlight its marker."}[locale]}</p>
           <nav className="flex flex-wrap gap-2">
             {groups.map((people,i) => (
-              <button key={i} type="button" disabled={Boolean(active)} aria-pressed={i === group} onClick={() => setGroup(i)}
+              <button key={i} type="button" disabled={Boolean(active)} aria-pressed={i === group} onClick={() => { setGroup(i); setFollow(null); }}
                 className={i === group ? "rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white" : "rounded-lg bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-900"}>
                 {locale === "en" ? t.group + " " + (i + 1) : (i + 1) + t.group} · {people.length}{rounds[i] ? " ✓" : ""}
               </button>
@@ -165,7 +180,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
           <div className="overflow-x-auto rounded-2xl border border-indigo-100 bg-gradient-to-b from-sky-50 via-white to-amber-50 p-3">
             <div style={{ minWidth: members.length * 64 }}>
               <div className="grid items-end" style={{ gridTemplateColumns: "repeat(" + members.length + ", minmax(0,1fr))" }}>
-                {members.map((m,i) => <div key={m.id} className="break-all px-1 text-center text-xs font-bold" style={{ color: colors[i % colors.length] }}>{memberLabel(m)}</div>)}
+                {members.map((m,i) => <button type="button" key={m.id} aria-pressed={follow===i} onClick={()=>setFollow(follow===i ? null : i)} className="break-all rounded-lg px-1 py-1 text-center text-xs font-bold hover:bg-sky-100 aria-pressed:bg-amber-200" style={{ color: colors[i % colors.length] }}>{memberLabel(m)}</button>)}
               </div>
               <div className="relative my-5 h-72">
                 {members.map((m,i) => <div key={m.id} className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full opacity-50" style={{ background:colors[i%colors.length], left: x(i) + "%" }} />)}
@@ -173,7 +188,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
                 {board?.swap && time >= swapAt && <div className="absolute h-0 border-t-2 border-dashed border-fuchsia-500" style={{ top: swapAt * 100 + "%", left: x(board.swap[0]) + "%", width: 100 / members.length + "%" }} />}
                 {members.map((m,i) => {
                   const point = board ? position(board.paths[i], time) : {lane:i,y:0};
-                  return <span key={m.id} title={memberLabel(m)} className="absolute z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black text-white shadow" style={{ left:x(point.lane) + "%", top:point.y * 100 + "%", background:colors[i % colors.length] }}>{i + 1}</span>;
+                  return <span key={m.id} title={memberLabel(m)} className="absolute z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black text-white shadow" style={{ boxShadow:follow===i?"0 0 0 5px #facc15,0 0 18px #f59e0b":undefined, opacity:follow===null || follow===i?1:0.45, left:x(point.lane) + "%", top:point.y * 100 + "%", background:colors[i % colors.length] }}>{i + 1}</span>;
                 })}
                 {status && <p role="status" className="pointer-events-none absolute inset-x-0 top-2 z-20 mx-auto w-fit rounded-full bg-amber-300 px-4 py-1 font-black text-slate-900 shadow">{status}</p>}
               </div>
@@ -201,6 +216,6 @@ export function LadderDraw({ event }: { event: EventDTO }) {
           <button type="button" onClick={() => { setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
         </footer>
       ) : members.length > 0 && <p className="text-sm text-slate-600">{t.pending}</p>}
-    </section>
+    </GameFrame>
   );
 }

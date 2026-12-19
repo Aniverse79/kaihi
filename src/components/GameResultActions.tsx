@@ -8,11 +8,11 @@ import { saveSurvivors } from "@/lib/gameSurvivors";
 import type { EventDTO } from "@/lib/types";
 
 const labels = {
-  ko: { race: "달리기", share: "당첨자 공유", copy: "명단 복사", copied: "명단을 복사했습니다", failed: "아래 명단을 선택해 복사하세요", next: "다음 게임", go: "명단 보내기", partial: "다음 게임에는 이벤트 등록 참가자만 전달됩니다", slot: "스톱 슬롯", ladder: "사다리 타기", roulette: "마블 룰렛", all: "FREE FOR ALL" },
-  ja: { race: "かけっこ", share: "当選者を共有", copy: "名簿をコピー", copied: "名簿をコピーしました", failed: "下の名簿を選択してコピーしてください", next: "次のゲーム", go: "名簿を引き継ぐ", partial: "イベント登録者のみ次のゲームに引き継がれます", slot: "ストップスロット", ladder: "あみだくじ", roulette: "マーブルルーレット", all: "FREE FOR ALL" },
-  en: { race: "Sprint", share: "Share winners", copy: "Copy names", copied: "List copied", failed: "Select and copy the list below", next: "Next game", go: "Send players", partial: "Only registered attendees can advance", slot: "Stop Slot", ladder: "Ladder Draw", roulette: "Marble Roulette", all: "FREE FOR ALL" },
+  ko: { wheel: "원판 룰렛", race: "달리기", share: "당첨자 공유", copy: "명단 복사", copied: "명단을 복사했습니다", failed: "아래 명단을 선택해 복사하세요", next: "다음 게임", go: "명단 보내기", partial: "다음 게임에는 이벤트 등록 참가자만 전달됩니다", slot: "스톱 슬롯", ladder: "사다리 타기", roulette: "마블 룰렛", all: "FREE FOR ALL" },
+  ja: { wheel: "名前ルーレット", race: "かけっこ", share: "当選者を共有", copy: "名簿をコピー", copied: "名簿をコピーしました", failed: "下の名簿を選択してコピーしてください", next: "次のゲーム", go: "名簿を引き継ぐ", partial: "イベント登録者のみ次のゲームに引き継がれます", slot: "ストップスロット", ladder: "あみだくじ", roulette: "マーブルルーレット", all: "FREE FOR ALL" },
+  en: { wheel: "Name Wheel", race: "Sprint", share: "Share winners", copy: "Copy names", copied: "List copied", failed: "Select and copy the list below", next: "Next game", go: "Send players", partial: "Only registered attendees can advance", slot: "Stop Slot", ladder: "Ladder Draw", roulette: "Marble Roulette", all: "FREE FOR ALL" },
 };
-const paths = { race: "race?", slot: "slot?", ladder: "ladder?", roulette: "roulette?", all: "roulette?mode=all&" } as const;
+const paths = { wheel: "wheel?", race: "race?", slot: "slot?", ladder: "ladder?", roulette: "roulette?", all: "roulette?mode=all&" } as const;
 type Game = keyof typeof paths;
 
 export function GameResultActions({ event, game, winners, advancing = winners }: {
