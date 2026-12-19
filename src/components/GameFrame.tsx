@@ -61,6 +61,7 @@ export function GameFrame({children, speed, setSpeed, ...props}: Props & {
     try { await root.current!.requestFullscreen(); }
     catch { setFull(true); }
   }
+  const fitLadder = full && props.current === "ladder";
   const control = "rounded-lg bg-slate-100 px-2 py-2 text-xs font-bold hover:bg-indigo-100 disabled:opacity-40";
   return <div ref={root} className={full ? "fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden bg-slate-100 p-2" : "relative left-1/2 w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2"}>
     <div className="mb-2 flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-sm">
@@ -78,7 +79,10 @@ export function GameFrame({children, speed, setSpeed, ...props}: Props & {
       </button>
     </div>
     <div className={full?"min-h-0 flex-1 overflow-auto":"overflow-auto"}>
-      <div className="mx-auto space-y-3 pb-3" style={{zoom:zoom/100, width:Math.max(100,zoom)+"%"}}>{children}</div>
+      <div className={fitLadder ? "ladder-screen" : "mx-auto space-y-3 pb-3"}
+        style={fitLadder ? {"--course-zoom":zoom/100} as React.CSSProperties : {zoom:zoom/100, width:Math.max(100,zoom)+"%"}}>
+        {children}
+      </div>
     </div>
   </div>;
 }

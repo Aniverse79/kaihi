@@ -1,0 +1,85 @@
+.ladder-course { min-width: calc(var(--lanes) * 88px); }
+.ladder-screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.ladder-screen > header {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 14px;
+  gap: 6px;
+}
+.ladder-screen > header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ladder-screen header h1 { font-size: 16px; }
+.ladder-screen header p { overflow: hidden; text-overflow: ellipsis; }
+.ladder-screen header button { padding: 6px 10px; font-size: 13px; }
+.ladder-screen .ladder-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 16px;
+}
+.ladder-screen .ladder-panel > * { margin: 0; }
+.ladder-screen .ladder-panel > p,
+.ladder-screen .ladder-panel > ul,
+.ladder-screen > p:last-child,
+.ladder-screen .ladder-names { display: none; }
+.ladder-screen .ladder-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ladder-screen .ladder-options label { white-space: nowrap; font-size: 12px; }
+.ladder-screen nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  gap: 4px;
+}
+.ladder-screen nav button { padding: 5px 10px; font-size: 12px; }
+.ladder-screen .ladder-window {
+  flex: 1;
+  min-height: 0;
+  padding: 0 4px;
+  overflow: auto;
+}
+.ladder-screen .ladder-course {
+  height: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) 24px;
+  padding-top: 18px;
+  zoom: var(--course-zoom);
+}
+.ladder-screen .ladder-marker {
+  max-width: min(84px, calc(98cqw / var(--lanes)));
+  padding-inline: 1px;
+}
+.ladder-screen .ladder-lines {
+  margin: 0;
+  height: calc((100% - 16px) * 2 / 3);
+}
+.ladder-screen footer { padding: 4px; gap: 6px; }
+.ladder-screen footer button { padding: 6px 10px; font-size: 12px; }
+@media (max-width: 620px), (max-height: 500px) {
+  .ladder-screen > header > div:first-child { display: none; }
+  .ladder-screen > header { justify-content: center; padding: 3px; }
+  .ladder-screen header button { padding: 5px 9px; }
+  .ladder-screen .ladder-options label { max-width: 45%; overflow: hidden; }
+}
