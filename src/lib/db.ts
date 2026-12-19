@@ -148,6 +148,7 @@ async function getPgPool(): Promise<Pool> {
           updated_at TEXT NOT NULL
         );
         ALTER TABLE events ADD COLUMN IF NOT EXISTS collect_gender INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE members ADD COLUMN IF NOT EXISTS attended INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE members ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
 
         CREATE INDEX IF NOT EXISTS idx_members_event_id ON members(event_id, sort_order, id);
@@ -257,6 +258,9 @@ async function getSqliteDb(): Promise<SqliteDb> {
     db.exec("ALTER TABLE events ADD COLUMN collect_gender INTEGER NOT NULL DEFAULT 0");
   }
   const memberCols = db.prepare("PRAGMA table_info(members)").all();
+  if (!memberCols.some(col => col.name === "attended")) {
+    db.exec("ALTER TABLE members ADD COLUMN attended INTEGER NOT NULL DEFAULT 0");
+  }
   if (!memberCols.some(col => col.name === "gender")) {
     db.exec("ALTER TABLE members ADD COLUMN gender TEXT NOT NULL DEFAULT ''");
   }
@@ -317,6 +321,7 @@ export interface RawEventRow {
 interface RawMemberRow {
   id: number;
   event_id: string;
+  attended: number;
   gender: Gender;
   name: string;
   amount: number;
@@ -334,6 +339,7 @@ function mapMember(row: RawMemberRow): MemberDTO {
   return {
     id: Number(row.id),
     eventId: row.event_id,
+    attended: Boolean(row.attended),
     gender: row.gender,
     name: row.name,
     amount: Number(row.amount),
@@ -429,6 +435,7 @@ export async function getEventDTO(
   const collectGender = Boolean(Number(raw.collect_gender));
   const members = memberRows.map(row => {
     const member = mapMember(row);
+    if (!isOrganizer) delete member.attended;
     if (!isOrganizer || !collectGender) delete member.gender;
     return member;
   });
@@ -971,6 +978,7 @@ export async function updateMemberByOrganizer(
   eventId: string,
   memberId: number,
   updates: {
+    attended?: boolean;
     gender?: Gender;
     name?: string;
     amount?: number;
@@ -979,6 +987,27 @@ export async function updateMemberByOrganizer(
     comment?: string;
   }
 ): Promise<MemberDTO | null> {
+  // Quick edits must not overwrite payment changes made by another client.
+  if (Object.keys(updates).length === 1 &&
+      (updates.attended !== undefined || updates.gender !== undefined)) {
+    const column = updates.attended !== undefined ? "attended" : "gender";
+    const value = updates.attended !== undefined ? Number(updates.attended) : updates.gender!;
+    const now = new Date().toISOString();
+    if (getPostgresUrl()) {
+      const pool = await getPgPool();
+      const result = await pool.query<RawMemberRow>(
+        `UPDATE members SET ${column} = $1, updated_at = $2 WHERE event_id = $3 AND id = $4 RETURNING *`,
+        [value, now, eventId, memberId]
+      );
+      return result.rows[0] ? mapMember(result.rows[0]) : null;
+    }
+    const db = await getSqliteDb();
+    const row = db.prepare(
+      `UPDATE members SET ${column} = ?, updated_at = ? WHERE event_id = ? AND id = ? RETURNING *`
+    ).get(value, now, eventId, memberId) as RawMemberRow | undefined;
+    return row ? mapMember(row) : null;
+  }
+
   const existing = await getMemberById(eventId, memberId);
   if (!existing) return null;
 

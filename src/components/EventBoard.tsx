@@ -1,7 +1,7 @@
 "use client";
 
 import type { Gender } from "@/lib/types";
-import { GenderSelect } from "./GenderSelect";
+import { GenderSelect, GenderIcon, genderTone } from "./GenderSelect";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -88,6 +88,8 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [deletingEvent, setDeletingEvent] = useState(false);
+  const [genderMenu, setGenderMenu] = useState<number | null>(null);
+  const [failedMember, setFailedMember] = useState<number | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<number | null>(null);
   const [showCreatedBanner, setShowCreatedBanner] = useState(
     searchParams.get("created") === "1"
@@ -297,18 +299,24 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     window.setTimeout(() => setLineSavedNotice(false), 2000);
   };
 
-  const handleQuickConfirm = async (member: MemberDTO) => {
+  const quickUpdate = async (
+    member: MemberDTO,
+    change: { status: "confirmed" } | { attended: boolean } | { gender: Gender }
+  ) => {
+    setFailedMember(null);
     setBusyMemberId(member.id);
     try {
       const res = await fetch(`/api/events/${event.id}/members/${member.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "confirmed" }),
+        body: JSON.stringify(change),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setEvent(data.event);
-      }
+      if (!res.ok) throw new Error("Member update failed");
+      const data = await res.json();
+      setEvent(current => current.isOrganizer ? data.event : current);
+      setGenderMenu(null);
+    } catch {
+      setFailedMember(member.id);
     } finally {
       setBusyMemberId(null);
     }
@@ -808,12 +816,18 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 {t.sectionNames.members}
               </h2>
             )}
+            {event.isOrganizer && (
+              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+                {t.attended} {event.members.filter(m => m.attended).length} / {event.members.length}
+              </span>
+            )}
             {renderReorderControls("members")}
           </div>
           {event.collectGender && event.isOrganizer && (
             <div className="mb-3 flex flex-wrap gap-2 text-xs font-medium text-slate-700">
               {(["male", "female", ""] as const).map(gender => (
-                <span key={gender} className="rounded-full bg-slate-100 px-3 py-1">
+                <span key={gender} className={`inline-flex items-center gap-1 rounded-full px-3 py-1 ${genderTone(gender)}`}>
+                  <GenderIcon value={gender} />
                   {gender ? t[gender] : t.unspecified} {event.members.filter(m => (m.gender ?? "") === gender).length}
                 </span>
               ))}
@@ -908,10 +922,23 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-bold text-slate-900 sm:text-base">
                               {m.name}
-                              {event.isOrganizer && event.collectGender && (
-                                <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">{m.gender ? t[m.gender] : t.unspecified}</span>
-                              )}
                             </span>
+                            {event.isOrganizer && event.collectGender && (
+                              <button
+                                type="button"
+                                aria-label={m.name + " · " + (m.gender ? t[m.gender] : t.unspecified) + " · " + t.edit}
+                                title={m.gender ? t[m.gender] : t.unspecified}
+                                aria-expanded={genderMenu === m.id}
+                                disabled={busyMemberId !== null}
+                                onClick={() => setGenderMenu(genderMenu === m.id ? null : m.id)}
+                                className={`inline-flex size-8 items-center justify-center rounded-full transition hover:brightness-95 ${genderTone(m.gender)}`}
+                              >
+                                <GenderIcon value={m.gender} />
+                              </button>
+                            )}
+
+
+
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                                 isConfirmed
@@ -969,6 +996,20 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                             </span>
                           )}
                         </div>
+                        {event.isOrganizer && (
+                          <button
+                            type="button"
+                            aria-pressed={!!m.attended}
+                            aria-label={m.name + " · " + (m.attended ? t.undoAttendance : t.checkIn)}
+                            title={m.attended ? t.undoAttendance : t.checkIn}
+                            disabled={busyMemberId !== null}
+                            onClick={() => quickUpdate(m, { attended: !m.attended })}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 text-xs font-bold text-teal-800 transition hover:bg-teal-50 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white disabled:opacity-60"
+                          >
+                            {m.attended ? <CheckCircle2 className="size-4" /> : <Circle className="size-4" />}
+                            {m.attended ? t.attended : t.checkIn}
+                          </button>
+                        )}
 
                         <div
                           className="flex items-center gap-1.5"
@@ -979,8 +1020,8 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                               {!isConfirmed ? (
                                 <button
                                   type="button"
-                                  disabled={busyMemberId === m.id}
-                                  onClick={() => handleQuickConfirm(m)}
+                                  disabled={busyMemberId !== null}
+                                  onClick={() => quickUpdate(m, { status: "confirmed" })}
                                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold shadow-xs transition active:scale-95 disabled:opacity-50 ${
                                     isReported
                                       ? "bg-[#4aa92d] text-white hover:bg-[#3b8f22]"
@@ -1026,6 +1067,13 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                         </div>
                       </div>
                     </div>
+                    {event.isOrganizer && event.collectGender && genderMenu === m.id && (
+                      <div className="mt-3 border-t border-slate-200 pt-3">
+                        <GenderSelect compact value={m.gender} disabled={busyMemberId !== null}
+                          onChange={gender => quickUpdate(m, { gender })} />
+                      </div>
+                    )}
+                    {failedMember === m.id && <p role="alert" className="mt-2 text-xs text-rose-700">{t.errGeneric}</p>}
                   </div>
                 );
               })

@@ -74,6 +74,9 @@ export interface Dictionary {
   themes: Record<EventTheme, string>;
   genderOption: string;
   genderHint: string;
+  checkIn: string;
+  attended: string;
+  undoAttendance: string;
   male: string;
   female: string;
   unspecified: string;
@@ -292,6 +295,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "性別の選択を有効にする",
     genderHint: "性別（任意・幹事のみ閲覧可）",
+    checkIn: "出席確認",
+    attended: "出席済み",
+    undoAttendance: "出席を取り消す",
     male: "男性",
     female: "女性",
     unspecified: "未選択",
@@ -517,6 +523,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "성별 선택 사용",
     genderHint: "성별 (선택 사항 · 간사만 확인 가능)",
+    checkIn: "출석 체크",
+    attended: "출석 완료",
+    undoAttendance: "출석 취소",
     male: "남자",
     female: "여자",
     unspecified: "미선택",
@@ -742,6 +751,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     genderOption: "Enable gender selection",
     genderHint: "Gender (optional, organizer only)",
+    checkIn: "Check in",
+    attended: "Checked in",
+    undoAttendance: "Undo check-in",
     male: "Male",
     female: "Female",
     unspecified: "Unspecified",

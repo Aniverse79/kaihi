@@ -36,6 +36,12 @@ export async function PATCH(
     const body = await request.json();
     const updates: Parameters<typeof updateMemberByOrganizer>[2] = {};
 
+    if (body.attended !== undefined) {
+      if (typeof body.attended !== "boolean" || Object.keys(body).length !== 1) {
+        return NextResponse.json({ error: "INVALID_ATTENDANCE" }, { status: 400 });
+      }
+      updates.attended = body.attended;
+    }
     if (raw.collect_gender && body.gender !== undefined) updates.gender = parseGender(body.gender);
     if (body.name !== undefined) {
       const name = String(body.name).trim().slice(0, 60);

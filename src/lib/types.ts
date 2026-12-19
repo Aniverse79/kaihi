@@ -48,6 +48,7 @@ export const DEFAULT_SECTION_ORDER: EventSectionKey[] = [
 export interface MemberDTO {
   id: number;
   eventId: string;
+  attended?: boolean;
   gender?: Gender;
   name: string;
   amount: number;
