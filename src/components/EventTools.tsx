@@ -1,16 +1,20 @@
 import Link from "next/link";
-import { ArrowUpRight, Dices, Flag, LayoutGrid } from "lucide-react";
+import { ArrowUpRight, Dices, Flag, Gamepad2, LayoutGrid } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { seatLabels } from "@/lib/seatLabels";
+import { SLOT_DICTIONARIES } from "@/lib/slotI18n";
 
 export function EventTools({ id, admin }: { id: string; admin: boolean }) {
   const { locale, t } = useI18n();
   const s = seatLabels(locale);
+  const slot = SLOT_DICTIONARIES[locale];
   const tools = [
     { category: "ops", path: "seating", title: s.seating, description: s.intro,
       icon: LayoutGrid, tone: "bg-teal-100 text-teal-800" },
     { category: "games", path: "roulette", title: t.gameCardTitle, description: t.gameCardButton,
       icon: Dices, tone: "bg-violet-100 text-violet-700" },
+    { category: "games", path: "slot", title: slot.cardTitle, description: slot.cardDesc,
+      icon: Gamepad2, tone: "bg-rose-100 text-rose-700" },
     { category: "games", path: "roulette?mode=all", title: "FREE FOR ALL", description: s.race,
       icon: Flag, tone: "bg-orange-100 text-orange-700" },
   ] as const;

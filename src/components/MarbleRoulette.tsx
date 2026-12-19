@@ -41,6 +41,7 @@ import {
   type ObstaclePlugin,
 } from "@/lib/rouletteMaps";
 import type { EventDTO } from "@/lib/types";
+import { loadSurvivors } from "@/lib/gameSurvivors";
 import {
   createSkillState,
   drawSkills,
@@ -135,6 +136,18 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
   const [guestName, setGuestName] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  // Survivors handed over from a previous mini-game (?from=survivors)
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("from") !== "survivors") return;
+      const names = loadSurvivors(event.id);
+      if (!names || names.length === 0) return;
+      const keep = new Set(names);
+      setRoster((prev) => prev.map((r) => ({ ...r, selected: keep.has(r.name) })));
+    } catch {
+      // ignore
+    }
+  }, [event.id]);
   // Pinball ability mode (false = Simple, true = 能力あり). Persisted in localStorage.
   const [skillMode, setSkillModeState] = useState(false);
   const skillModeRef = useRef(false);
