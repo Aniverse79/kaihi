@@ -1,22 +1,22 @@
 "use client";
 
+import { GameResultActions } from "./GameResultActions";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Crown, Play, RotateCcw, Sparkles, Users, Zap } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { SLOT_DICTIONARIES } from "@/lib/slotI18n";
-import { loadSurvivors, saveSurvivors } from "@/lib/gameSurvivors";
+import { loadSurvivors } from "@/lib/gameSurvivors";
 import { rouletteAudio } from "@/lib/rouletteAudio";
+import { displayGameName } from "@/lib/gameNames";
 import type { EventDTO } from "@/lib/types";
 
 const ROW_H = 72;
 const BASE_SPEED = 17; // names per second
 const REACH_SPEED = 4.5;
-const STOP_DURATION = 0.95; // seconds
-const REACH_STOP_DURATION = 1.5;
-const SLIP_CHANCE = 0.3;
-const REVIVE_CHANCE = 0.35;
+const SLIP_CHANCE = 0.35;
+const REVIVE_CHANCE = 0.25;
 const MAX_REELS = 5;
 
 interface StopPlan {
@@ -88,7 +88,6 @@ function planStop(
 export function StopSlot({ event }: { event: EventDTO }) {
   const { locale } = useI18n();
   const st = SLOT_DICTIONARIES[locale];
-  const router = useRouter();
 
   const allNames = useMemo(() => event.members.map((m) => m.name), [event.members]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(allNames));
@@ -101,6 +100,11 @@ export function StopSlot({ event }: { event: EventDTO }) {
   const [, setFrame] = useState(0);
   const [results, setResults] = useState<Array<{ name: string; revived: boolean }>>([]);
   const [reachOn, setReachOn] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const tickRef = useRef(0);
+  const settledAt = useRef<number | null>(null);
+  const replacement = useRef(-1);
+  const pendingChange = useRef(false);
 
   const reelsRef = useRef<Reel[]>([]);
   const reviveRef = useRef<Reel | null>(null);
@@ -171,13 +175,9 @@ export function StopSlot({ event }: { event: EventDTO }) {
       revived: false,
     }));
     const rv = reviveRef.current;
-    if (rv && rv.finalName) winners.push({ name: rv.finalName, revived: true });
+    if (rv?.finalName) winners[replacement.current] = { name: rv.finalName, revived: true };
     setResults(winners);
     setHistory((h) => [...h, ...winners.map((w) => w.name).filter((n) => !h.includes(n))]);
-    saveSurvivors(
-      event.id,
-      winners.map((w) => w.name)
-    );
     rouletteAudio.playWinnerFanfare();
     phaseRef.current = "result";
     setReachOn(false);
@@ -191,6 +191,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
       finishGame();
       return;
     }
+    replacement.current = Math.floor(Math.random() * reelsRef.current.length);
     const rv = makeReel(rest, 14);
     rv.autoStopAt = nowRef.current + 1800;
     reviveRef.current = rv;
@@ -216,8 +217,13 @@ export function StopSlot({ event }: { event: EventDTO }) {
           const k = t / s.dur;
           r.pos = s.from + (s.to - s.from) * (1 - (1 - k) * (1 - k));
         } else if (s.slip) {
-          if (!r.slipAt) r.slipAt = now;
-          const k = Math.min(1, (t - s.dur) / 0.3);
+          r.pos = s.to;
+          if (t < s.dur + 0.3) return false;
+          if (!r.slipAt) {
+            r.slipAt = now;
+            rouletteAudio.playSuperBounce();
+          }
+          const k = Math.min(1, (now - r.slipAt) / 180);
           r.pos = s.to + (s.final - s.to) * (k * k * (3 - 2 * k));
           if (k >= 1) {
             r.pos = s.final;
@@ -246,28 +252,34 @@ export function StopSlot({ event }: { event: EventDTO }) {
       if (rv) {
         if (rv.phase === "spinning" && rv.autoStopAt && now >= rv.autoStopAt) {
           const reserved = new Set<string>(reelsRef.current.map((x) => x.finalName || ""));
-          planStop(rv, reserved, now, 1.4, false);
+          planStop(rv, reserved, now, 0.65, false);
         }
         if (stepReel(rv, dt, now)) justStopped = true;
       }
       if (justStopped) rouletteAudio.playFinishTick();
+      if (now - tickRef.current > 95 && (rv?.phase === "spinning" || reelsRef.current.some(r => r.phase === "spinning"))) {
+        tickRef.current = now;
+        rouletteAudio.playPegClink(0.2);
+      }
 
       if (phaseRef.current === "playing") {
+        const lastOnly = skillRef.current && reelsRef.current.length > 1 && reelsRef.current.at(-1)?.phase === "spinning" && reelsRef.current.slice(0, -1).every(r => r.phase === "stopped");
+        setReachOn(Boolean(lastOnly));
         const allStopped =
           reelsRef.current.length > 0 && reelsRef.current.every((r) => r.phase === "stopped");
-        if (allStopped) {
-          if (skillRef.current && Math.random() < REVIVE_CHANCE) {
+        if (allStopped && settledAt.current === null) {
+          pendingChange.current = skillRef.current && poolRef.current.length > reelsRef.current.length && Math.random() < REVIVE_CHANCE;
+          settledAt.current = now + (pendingChange.current ? 1000 : 0);
+        }
+        if (allStopped && settledAt.current !== null && now >= settledAt.current) {
+          if (pendingChange.current) {
             startRevive();
           } else {
             finishGame();
           }
         }
-      } else if (phaseRef.current === "revive" && rv && rv.phase === "stopped") {
-        window.setTimeout(() => finishGame(), 700);
-        // prevent re-trigger
-        rv.phase = "stopped";
-        rv.autoStopAt = undefined;
-        phaseRef.current = "result";
+      } else if (phaseRef.current === "revive" && rv?.phase === "stopped") {
+        finishGame();
       }
 
       setFrame((f) => (f + 1) % 1_000_000);
@@ -279,7 +291,9 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
   const startGame = () => {
     if (!canStart) return;
-    rouletteAudio.setEnabled(true);
+    rouletteAudio.setEnabled(!muted);
+    settledAt.current = null;
+    pendingChange.current = false;
     poolRef.current = pool;
     reelsRef.current = Array.from({ length: reelCount }, () => makeReel(pool));
     reviveRef.current = null;
@@ -298,16 +312,15 @@ export function StopSlot({ event }: { event: EventDTO }) {
     const idx = nextStopRef.current;
     const reels = reelsRef.current;
     if (idx >= reels.length) return;
+    if (skillRef.current && idx === reels.length - 1 && reels.slice(0, idx).some(reel => reel.phase !== "stopped")) return;
     const r = reels[idx];
     if (r.phase !== "spinning") return;
-    const isLast = idx === reels.length - 1;
-    const reach = skillRef.current && isLast && reels.length > 1;
     const slip = skillRef.current && Math.random() < SLIP_CHANCE;
     planStop(
       r,
       reservedRef.current,
       performance.now(),
-      reach ? REACH_STOP_DURATION : STOP_DURATION,
+      0.4 + Math.random() * 0.4,
       slip
     );
     rouletteAudio.playBumperBounce();
@@ -317,7 +330,6 @@ export function StopSlot({ event }: { event: EventDTO }) {
     const next = reels[idx + 1];
     if (skillRef.current && next && idx + 1 === reels.length - 1 && reels.length > 1) {
       next.targetSpeed = REACH_SPEED;
-      setReachOn(true);
       rouletteAudio.playCountdown(2);
     } else if (idx + 1 >= reels.length) {
       setReachOn(false);
@@ -343,13 +355,6 @@ export function StopSlot({ event }: { event: EventDTO }) {
     setPhase("setup");
   };
 
-  const goNextGame = () => {
-    saveSurvivors(
-      event.id,
-      results.map((r) => r.name)
-    );
-    router.push(`/e/${event.id}/roulette?from=survivors`);
-  };
 
   const toggleName = (n: string) =>
     setSelected((prev) => {
@@ -369,24 +374,24 @@ export function StopSlot({ event }: { event: EventDTO }) {
     for (let i = -2; i <= 3; i++) {
       const y = (i - frac) * ROW_H;
       const dist = Math.abs(i - frac);
-      const name = r.list[mod(base + i, r.list.length)];
+      const name = displayGameName(r.list[mod(base + i, r.list.length)]);
       rows.push(
         <div
           key={i}
-          className="absolute inset-x-0 flex items-center justify-center px-2"
+          className="absolute inset-x-0 flex items-center justify-center px-2 [container-type:inline-size]"
           style={{
             height: ROW_H,
             top: `calc(50% - ${ROW_H / 2}px)`,
             transform: `translateY(${y}px)`,
             opacity: Math.max(0.12, 1 - dist * 0.38),
-            filter: spinningFast ? "blur(1.3px)" : undefined,
+            filter: spinningFast ? "blur(1.6px)" : undefined,
           }}
         >
           <span
-            className={`max-w-full truncate font-black tracking-tight ${
+            className={`max-w-full break-all text-center font-black leading-tight tracking-tight ${
               dist < 0.5 ? "text-slate-900" : "text-slate-500"
             }`}
-            style={{ fontSize: dist < 0.5 ? "clamp(1.1rem,3.6vw,2rem)" : "clamp(0.9rem,2.6vw,1.4rem)" }}
+            style={{ fontSize: `clamp(0.56rem, ${155 / Math.max(4, Array.from(name).length)}cqw, ${dist < 0.5 ? 2 : 1.4}rem)` }}
           >
             {name}
           </span>
@@ -408,7 +413,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
                 ? "border-fuchsia-400 bg-fuchsia-50"
                 : "border-emerald-400 bg-[#edfbe0]"
               : opts?.highlight
-              ? "border-rose-500"
+              ? "border-rose-500 ring-2 ring-amber-300 shadow-amber-400/50"
               : "border-slate-300"
           }`}
           style={{ height: ROW_H * 3 }}
@@ -429,7 +434,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
   return (
     <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-3xl -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md">
         <div>
           <Link
             href={`/e/${event.id}`}
@@ -447,7 +452,8 @@ export function StopSlot({ event }: { event: EventDTO }) {
           </h1>
         </div>
 
-        <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={muted} onClick={() => { rouletteAudio.setEnabled(muted); setMuted(!muted); }} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold">{muted ? "🔇 OFF" : "🔊 ON"}</button>
           <div className="inline-flex rounded-2xl bg-slate-100 p-1" role="group" aria-label={st.modeLabel}>
             {([false, true] as const).map((on) => (
               <button
@@ -476,7 +482,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
       </p>
 
       {/* Slot machine */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900 to-indigo-950 p-4 shadow-xl sm:p-6">
+      <div className="relative overflow-hidden rounded-3xl border border-violet-500 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-4 shadow-xl sm:p-6">
         {reachOn && phase === "playing" && (
           <>
             <div className="pointer-events-none absolute inset-0 animate-pulse bg-rose-600/20" />
@@ -490,30 +496,22 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
         {phase === "setup" ? (
           <div className="py-10 text-center text-slate-300">
-            <Sparkles className="mx-auto h-10 w-10 text-amber-300" />
+            <div className="mb-4 flex justify-center gap-2">{["★","◆","★"].map((symbol,i)=><span key={i} className="grid h-20 w-16 place-items-center rounded-2xl border-4 border-amber-300 bg-white text-3xl text-rose-600 shadow-lg">{symbol}</span>)}</div>
             <p className="mt-2 text-sm font-semibold">
               {pool.length} {st.unit} / {reelCount} {st.unit}
             </p>
           </div>
         ) : (
           <div className="pt-4">
-            <div className="flex gap-2 sm:gap-3">
+            <div className={`flex gap-2 sm:gap-3 ${reachOn ? "slot-shake" : ""}`}>
               {reels.map((r, i) =>
-                renderReel(r, `reel-${i}`, {
+                renderReel(i === replacement.current && reviveRef.current ? reviveRef.current : r, `reel-${i}`, {
+                  revive: i === replacement.current,
                   highlight: reachOn && i === reels.length - 1 && r.phase === "spinning",
                 })
               )}
             </div>
-            {phase === "revive" && reviveRef.current && (
-              <div className="mt-5 rounded-2xl bg-fuchsia-500/15 p-3 ring-1 ring-fuchsia-400/50">
-                <div className="mb-2 text-center text-sm font-black tracking-wider text-fuchsia-200">
-                  ✨ {st.reviveTitle} ✨
-                </div>
-                <div className="mx-auto max-w-[260px]">
-                  {renderReel(reviveRef.current, "revive", { revive: true })}
-                </div>
-              </div>
-            )}
+            {phase === "revive" && <p role="status" className="mt-4 text-center font-black text-amber-300">⚡ CHANCE! {st.reviveTitle}</p>}
           </div>
         )}
 
@@ -522,7 +520,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
             <button
               type="button"
               onClick={pressStop}
-              disabled={stoppedCount >= reels.length}
+              disabled={stoppedCount >= reels.length || (skillMode && reels.length > 1 && stoppedCount === reels.length - 1 && !reachOn)}
               className="rounded-full bg-gradient-to-b from-rose-500 to-rose-700 px-14 py-4 text-2xl font-black tracking-widest text-white shadow-[0_6px_0_#881337] transition active:translate-y-1 active:shadow-[0_2px_0_#881337] disabled:opacity-40"
             >
               {st.stop} ({Math.min(stoppedCount + 1, reels.length)}/{reels.length})
@@ -534,7 +532,8 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
       {/* Result */}
       {phase === "result" && (
-        <div className="rounded-3xl border border-amber-300/60 bg-white p-5 text-center shadow-lg">
+        <div className="slot-pop relative overflow-hidden rounded-3xl border border-amber-300/60 bg-white p-5 text-center shadow-lg">
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">{Array.from({length: 28}, (_, i) => <i key={i} className="slot-confetti absolute left-1/2 top-12 h-2 w-2" style={{background: ["#f59e0b", "#ec4899", "#6366f1", "#10b981"][i % 4], "--dx": `${(i % 14 - 6.5) * 44}px`, "--dy": `${90 + (i * 23) % 170}px`, animationDelay: `${i % 5 * 0.035}s`} as React.CSSProperties} />)}</div>
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
             <Crown className="h-7 w-7" />
           </div>
@@ -546,13 +545,13 @@ export function StopSlot({ event }: { event: EventDTO }) {
             {results.map((w, i) => (
               <span
                 key={`${w.name}-${i}`}
-                className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-lg font-black ring-1 sm:text-2xl ${
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-2xl px-3 py-2 font-black ring-1 ${
                   w.revived
                     ? "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-300"
                     : "bg-[#edfbe0] text-[#1e5c15] ring-[#b5e48c]"
                 }`}
               >
-                🏆 {w.name}
+                🏆 <span className="min-w-0 break-all" style={{fontSize: `clamp(0.75rem, ${55 / Math.max(10, Array.from(displayGameName(w.name)).length)}vw, 1.5rem)`}}>{displayGameName(w.name)}</span>
                 {w.revived && (
                   <span className="rounded-full bg-fuchsia-600 px-2 py-0.5 text-[10px] font-black text-white">
                     {st.reviveBadge}
@@ -561,7 +560,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
               </span>
             ))}
           </div>
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-5 flex flex-col gap-2">
             <button
               type="button"
               onClick={resetToSetup}
@@ -570,13 +569,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
               <RotateCcw className="h-4 w-4" />
               {st.again}
             </button>
-            <button
-              type="button"
-              onClick={goNextGame}
-              className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-indigo-700"
-            >
-              {st.nextGame(results.length)}
-            </button>
+            <GameResultActions event={event} game="slot" winners={results.map(row => row.name)} />
           </div>
         </div>
       )}
@@ -702,6 +695,13 @@ export function StopSlot({ event }: { event: EventDTO }) {
           </button>
         </div>
       )}
+      <style jsx global>{`
+        @keyframes slot-shake { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+        @keyframes slot-pop { from { opacity: 0; transform: scale(.94); } }
+        @keyframes slot-confetti { 0% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(520deg); } }
+        @media (prefers-reduced-motion: no-preference) { .slot-shake { animation: slot-shake .2s infinite; } .slot-pop { animation: slot-pop .35s ease-out; } .slot-confetti { animation: slot-confetti 1.2s both; } }
+        @media (prefers-reduced-motion: reduce) { .slot-confetti { display: none; } }
+      `}</style>
     </div>
   );
 }

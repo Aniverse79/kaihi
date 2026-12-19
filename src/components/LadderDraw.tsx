@@ -1,0 +1,206 @@
+"use client";
+
+import { GameResultActions } from "./GameResultActions";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "./I18nProvider";
+import { displayGameName } from "@/lib/gameNames";
+import { loadSurvivors } from "@/lib/gameSurvivors";
+import { rouletteAudio } from "@/lib/rouletteAudio";
+import type { EventDTO } from "@/lib/types";
+
+export const ladderLabels = {
+  ko: {title:"사다리 타기", desc:"조별 사다리를 따라 결과를 확인하세요", back:"이벤트로", simple:"심플", skill:"능력 ON", group:"조", start:"START", win:"당첨", lose:"꽝", penalty:"벌칙", bomb:"💣 가로줄 폭탄", swap:"🔀 경로 교차", next:"상위 인원으로 다음 게임 →", count:"다음 게임 인원", pending:"모든 조를 진행하면 다음 게임으로 넘어갈 수 있습니다.", empty:"참가자가 없습니다.", again:"다시 시작"},
+  ja: {title:"あみだくじ", desc:"グループごとにルートをたどって結果を発表", back:"イベントへ", simple:"シンプル", skill:"能力ON", group:"組", start:"START", win:"当たり", lose:"はずれ", penalty:"罰ゲーム", bomb:"💣 横線ボム", swap:"🔀 ルート交換", next:"上位の参加者で次のゲームへ →", count:"次のゲームの人数", pending:"全グループの結果が出ると次のゲームに進めます。", empty:"参加者がいません。", again:"もう一度"},
+  en: {title:"Ladder Draw", desc:"Follow the ladder to reveal each group's results", back:"Back to event", simple:"Simple", skill:"Abilities on", group:"Group", start:"START", win:"Winner", lose:"Miss", penalty:"Forfeit", bomb:"💣 Rung bomb", swap:"🔀 Route swap", next:"Send top players to next game →", count:"Players advancing", pending:"Finish every group to continue to the next game.", empty:"No participants.", again:"Play again"},
+};
+
+type Member = EventDTO["members"][number];
+type Rung = { y: number; lane: number; bomb?: boolean };
+type Point = { t: number; lane: number; y: number };
+type Round = { rungs: Rung[]; paths: Point[][]; finish: number[]; ranks: number[]; swap?: [number, number] };
+
+const colors = ["#2563eb", "#db2777", "#0f766e", "#b45309", "#7c3aed", "#0369a1"];
+const duration = 5800;
+const bombAt = 0.44;
+const swapAt = 0.76;
+
+function makeRound(count: number, abilities: boolean): Round {
+  const rungs: Rung[] = count < 2 ? [] : Array.from({ length: 8 }, (_, row) => ({
+    y: 0.08 + row * 0.105,
+    lane: Math.floor(Math.random() * (count - 1)),
+  }));
+  if (abilities && count > 1) {
+    rungs.push({ y: bombAt, lane: Math.floor(Math.random() * (count - 1)), bomb: true });
+  }
+  const swapLane = Math.floor(Math.random() * (count - 1));
+  const swap: Round["swap"] = abilities && count > 1 ? [swapLane, swapLane + 1] : undefined;
+  const turns = rungs.map(r => ({ y: r.y, a: r.lane, b: r.lane + 1 }));
+  if (swap) turns.push({ y: swapAt, a: swap[0], b: swap[1] });
+  turns.sort((a, b) => a.y - b.y);
+  const finish: number[] = [];
+  const paths = Array.from({ length: count }, (_, start) => {
+    let lane = start;
+    const points = [{ t: 0, lane, y: 0 }];
+    for (const {y,a,b} of turns) {
+      if (lane !== a && lane !== b) continue;
+      points.push({ t: y, lane, y });
+      lane = lane === a ? b : a;
+      points.push({ t: y + 0.022, lane, y });
+    }
+    finish.push(lane);
+    points.push({ t: 1, lane, y: 1 });
+    return points;
+  });
+  const ranks = Array.from({length: count}, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ranks[i], ranks[j]] = [ranks[j], ranks[i]];
+  }
+  return { rungs, paths, finish, ranks, swap };
+}
+
+function position(path: Point[], progress: number) {
+  const index = path.findIndex(point => point.t >= progress);
+  if (index <= 0) return path[index === 0 ? 0 : path.length - 1];
+  const a = path[index - 1];
+  const b = path[index];
+  const k = (progress - a.t) / (b.t - a.t);
+  return { lane: a.lane + (b.lane - a.lane) * k, y: a.y + (b.y - a.y) * k };
+}
+
+export function LadderDraw({ event }: { event: EventDTO }) {
+  const { locale } = useI18n();
+  const t = ladderLabels[locale];
+  const [incoming, setIncoming] = useState<string[] | null>(null);
+  const [group, setGroup] = useState(0);
+  const [skills, setSkills] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [rounds, setRounds] = useState<Record<number, Round>>({});
+  const [active, setActive] = useState<Round | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [advance, setAdvance] = useState<number | null>(null);
+  const frame = useRef(0);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("from") === "survivors") {
+      setIncoming(loadSurvivors(event.id));
+    }
+    return () => cancelAnimationFrame(frame.current);
+  }, [event.id]);
+
+  const groups = useMemo(() => {
+    const members = incoming === null ? event.members : event.members.filter(m => incoming.includes(m.name));
+    const number = Math.ceil(members.length / 12);
+    // Distribute the remainder so a nearly full last group does not leave a single player alone.
+    return Array.from({length: number}, (_, i) =>
+      members.slice(Math.floor(i * members.length / number), Math.floor((i + 1) * members.length / number)));
+  }, [event.members, incoming]);
+  const members = groups[group] ?? [];
+  const board = active ?? rounds[group];
+  const time = active ? progress : board ? 1 : 0;
+  const complete = groups.length > 0 && groups.every((_, i) => Boolean(rounds[i]));
+  const ranking = groups.flatMap((people, i) => {
+    const round = rounds[i];
+    return round ? people.map((member, lane) => ({ member, rank: round.ranks[round.finish[lane]] })) : [];
+  }).sort((a,b) => a.rank - b.rank);
+  const count = Math.min(ranking.length, advance ?? groups.length);
+  const x = (lane: number) => (lane + 0.5) * 100 / members.length;
+
+  const start = () => {
+    if (active || rounds[group] || !members.length) return;
+    const round = makeRound(members.length, skills);
+    rouletteAudio.setEnabled(!muted);
+    rouletteAudio.playCountdown(3);
+    setActive(round);
+    setProgress(0);
+    const began = performance.now();
+    let lastStep = 0;
+    const animate = (now: number) => {
+      const next = Math.min(1, (now - began) / duration);
+      setProgress(next);
+      if (round.swap && lastStep < bombAt && next >= bombAt) rouletteAudio.playSuperBounce();
+      if (round.swap && lastStep < swapAt && next >= swapAt) rouletteAudio.playLauncher();
+      lastStep = next;
+      if (next < 1) {
+        frame.current = requestAnimationFrame(animate);
+      } else {
+        rouletteAudio.playWinnerFanfare();
+        setRounds(previous => ({ ...previous, [group]: round }));
+        setActive(null);
+      }
+    };
+    frame.current = requestAnimationFrame(animate);
+  };
+
+  const memberLabel = (member: Member) => displayGameName(member.name);
+  const status = board?.swap && time >= bombAt && time < bombAt + 0.19 ? t.bomb
+    : board?.swap && time >= swapAt && time < swapAt + 0.19 ? t.swap : "";
+
+  return (
+    <section className="relative left-1/2 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-slate-900 to-indigo-900 p-5 text-white">
+        <div>
+          <Link href={"/e/" + event.id} className="text-sm text-sky-200">← {t.back}</Link>
+          <h1 className="text-2xl font-black">{t.title}</h1>
+          <p className="text-sm text-slate-300">{event.title}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={Boolean(active)} aria-pressed={skills} onClick={() => setSkills(!skills)} className="rounded-xl bg-indigo-600 px-4 py-2 font-bold disabled:opacity-60">{skills ? t.skill : t.simple}</button>
+          <button type="button" aria-pressed={muted} onClick={() => { rouletteAudio.setEnabled(muted); setMuted(!muted); }} className="rounded-xl bg-slate-700 px-4 py-2 font-bold">{muted ? "🔇 OFF" : "🔊 ON"}</button>
+        </div>
+      </header>
+
+      {!members.length ? <p className="rounded-xl bg-white p-5">{t.empty}</p> : (
+        <div className="space-y-3 rounded-3xl border border-indigo-100 bg-white p-3 shadow-sm sm:p-5">
+          <nav className="flex flex-wrap gap-2">
+            {groups.map((people,i) => (
+              <button key={i} type="button" disabled={Boolean(active)} aria-pressed={i === group} onClick={() => setGroup(i)}
+                className={i === group ? "rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white" : "rounded-lg bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-900"}>
+                {locale === "en" ? t.group + " " + (i + 1) : (i + 1) + t.group} · {people.length}{rounds[i] ? " ✓" : ""}
+              </button>
+            ))}
+          </nav>
+          <div className="overflow-x-auto rounded-2xl border border-indigo-100 bg-gradient-to-b from-sky-50 via-white to-amber-50 p-3">
+            <div style={{ minWidth: members.length * 64 }}>
+              <div className="grid items-end" style={{ gridTemplateColumns: "repeat(" + members.length + ", minmax(0,1fr))" }}>
+                {members.map((m,i) => <div key={m.id} className="break-all px-1 text-center text-xs font-bold" style={{ color: colors[i % colors.length] }}>{memberLabel(m)}</div>)}
+              </div>
+              <div className="relative my-5 h-72">
+                {members.map((m,i) => <div key={m.id} className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full opacity-50" style={{ background:colors[i%colors.length], left: x(i) + "%" }} />)}
+                {board?.rungs.filter(r => !r.bomb || time >= bombAt).map(r => <div key={r.y} className={"absolute h-1 -translate-y-1/2 rounded-full " + (r.bomb ? "bg-amber-500 shadow-[0_0_10px_#f59e0b]" : "bg-slate-400")} style={{ top: r.y * 100 + "%", left: x(r.lane) + "%", width: 100 / members.length + "%" }} />)}
+                {board?.swap && time >= swapAt && <div className="absolute h-0 border-t-2 border-dashed border-fuchsia-500" style={{ top: swapAt * 100 + "%", left: x(board.swap[0]) + "%", width: 100 / members.length + "%" }} />}
+                {members.map((m,i) => {
+                  const point = board ? position(board.paths[i], time) : {lane:i,y:0};
+                  return <span key={m.id} title={memberLabel(m)} className="absolute z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black text-white shadow" style={{ left:x(point.lane) + "%", top:point.y * 100 + "%", background:colors[i % colors.length] }}>{i + 1}</span>;
+                })}
+                {status && <p role="status" className="pointer-events-none absolute inset-x-0 top-2 z-20 mx-auto w-fit rounded-full bg-amber-300 px-4 py-1 font-black text-slate-900 shadow">{status}</p>}
+              </div>
+              <div className="grid text-center text-xs font-bold" style={{ gridTemplateColumns: "repeat(" + members.length + ", minmax(0,1fr))" }}>
+                {members.map((m,lane) => {
+                  const rank = board?.ranks[lane];
+                  const winner = rank === 0;
+                  return <span key={m.id} className={"mx-0.5 rounded-md px-1 py-1 " + (winner && time === 1 ? "bg-amber-200 text-amber-950" : "bg-slate-200 text-slate-700")}>{time !== 1 ? "?" : winner ? t.win : rank === members.length - 1 ? t.penalty : t.lose}</span>;
+                })}
+              </div>
+            </div>
+          </div>
+          {!rounds[group] && <button type="button" disabled={Boolean(active)} onClick={start} className="w-full rounded-xl bg-indigo-600 p-3 font-black text-white disabled:opacity-50">{t.start}</button>}
+          {rounds[group] && <ul className="flex flex-wrap gap-2">{ranking.filter(row => members.some(m => m.id === row.member.id)).map(({member,rank}) =>
+            <li key={member.id} className="break-all rounded-lg bg-slate-100 px-2 py-1 text-sm font-semibold">{rank + 1}. {memberLabel(member)}</li>)}</ul>}
+        </div>
+      )}
+
+      {complete ? (
+        <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-indigo-50 p-4">
+          <label className="flex items-center gap-2 text-sm font-bold">{t.count}
+            <input type="number" min={1} max={ranking.length} value={count} onChange={e => setAdvance(Math.max(1, Math.min(ranking.length, Number(e.target.value))))} className="w-20 rounded-lg border px-2 py-1" />
+          </label>
+          <GameResultActions event={event} game="ladder" winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
+          <button type="button" onClick={() => { setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
+        </footer>
+      ) : members.length > 0 && <p className="text-sm text-slate-600">{t.pending}</p>}
+    </section>
+  );
+}

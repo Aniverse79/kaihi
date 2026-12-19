@@ -1,5 +1,7 @@
 "use client";
 
+import { GameResultActions } from "./GameResultActions";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Matter from "matter-js";
@@ -133,6 +135,8 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       color: MARBLE_PALETTE[idx % MARBLE_PALETTE.length],
     }))
   );
+  const rosterNameRef = useRef(new Map<string, string>());
+  useEffect(() => { rosterNameRef.current = new Map(roster.map(entry => [entry.key, entry.name])); }, [roster]);
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
   const [guestName, setGuestName] = useState("");
   const [showSettings, setShowSettings] = useState(false);
@@ -988,7 +992,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                   const key = result.id.replace(/_\d+$/, "");
                   if (keys.has(key)) continue;
                   keys.add(key);
-                  unique.push({id:result.id, color:result.color, name:result.name, rank:unique.length+1, finished:true});
+                  unique.push({id:result.id, color:result.color, name: rosterNameRef.current.get(key) ?? result.name, rank:unique.length+1, finished:true});
                 }
                 setAllWinners(unique);
                 setWonKeys(prev => Array.from(new Set([...prev,...keys])));
@@ -1834,7 +1838,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   return (
     <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-[1440px] -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-xs sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md sm:px-5">
         <div className="min-w-0">
           <Link
             href={`/e/${event.id}`}
@@ -2109,7 +2113,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         {/* Winner Celebration Modal inside Arena (works in Fullscreen too!) */}
         {showWinnerModal && winner && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
-            <div className="max-h-[90%] w-full max-w-md overflow-y-auto rounded-3xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl">
+            <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-3xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-inner">
                 <Crown className="h-8 w-8" />
               </div>
@@ -2168,6 +2172,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 </div>
               </div>
 
+              <GameResultActions event={event} game={all ? "all" : "roulette"} winners={allWinners.map(row => row.name)} />
               <div className="mt-5 flex gap-2">
                 <button
                   type="button"
