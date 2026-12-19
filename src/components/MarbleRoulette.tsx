@@ -110,7 +110,7 @@ function getBodyMeta(body: Matter.Body): Partial<ObstaclePlugin> {
   return (body as Matter.Body & { plugin?: Partial<ObstaclePlugin> }).plugin || {};
 }
 
-export function MarbleRoulette({ event }: { event: EventDTO }) {
+export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: boolean }) {
   const { locale } = useI18n();
   const rt = ROULETTE_DICTIONARIES[locale];
 
@@ -1721,7 +1721,14 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
             </span>
           </div>
 
-          {/* Kaihi Status Filter Chips */}
+          {all ? (
+            <div className="mt-4">
+              <strong className="text-xs text-indigo-600">FREE FOR ALL</strong>
+              <div className="mt-3 flex max-h-80 flex-wrap gap-2 overflow-auto">
+                {roster.map(r => <span key={r.key} className="rounded-full bg-slate-100 px-3 py-1 text-xs">{r.name}</span>)}
+              </div>
+            </div>
+          ) : <>
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -1868,6 +1875,7 @@ export function MarbleRoulette({ event }: { event: EventDTO }) {
               {rt.addGuestButton}
             </button>
           </form>
+          </>}
 
           {totalMarbles < 2 && (
             <p className="mt-2.5 text-xs font-medium text-amber-700">

@@ -1,0 +1,276 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowLeft, Download, LayoutGrid, List, Save, Shuffle, Users, Heart, Check } from "lucide-react";
+import { arrange, dimensions, groupPeople, type Person, type Plan, type SeatGender } from "@/lib/seating";
+import { seatLabels } from "@/lib/seatLabels";
+import { useI18n } from "./I18nProvider";
+import { GenderSelect, genderTone } from "./GenderSelect";
+
+const panel = "rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5";
+const button = "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold transition hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40";
+const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-40";
+const input = "min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-indigo-500";
+const tab = "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm";
+const toggle = "h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-200 p-1 transition before:block before:size-4 before:rounded-full before:bg-white before:shadow before:transition checked:bg-indigo-600 checked:before:translate-x-5";
+
+type Props = {
+  id: string; title: string; admin: boolean; syncGender: boolean;
+  roster: Person[]; initial: Plan;
+};
+
+export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }: Props) {
+  const { locale, t } = useI18n();
+  const s = seatLabels(locale);
+  const ids = new Set(roster.map(p => p.id));
+  const [plan, setPlan] = useState<Plan>(() => ({
+    ...initial,
+    pairs: initial.pairs.filter(pair => pair.every(i => ids.has(i))),
+    genders: Object.fromEntries(Object.entries(initial.genders).filter(([i]) => ids.has(+i))),
+    tables: initial.tables.map(row => row.filter(i => ids.has(i)))
+  }));
+  const [members, setMembers] = useState(roster);
+  const [list, setList] = useState(!admin);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [selected, select] = useState<number[]>([]);
+  const [regenerated, setRegenerated] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const { pairs, tables, genders } = plan;
+  const people = members.map(p => ({
+    ...p, pairId: pairs.find(pair => pair.includes(p.id))?.[0] ?? null,
+    gender: syncGender ? p.gender : genders[p.id] ?? "unknown"
+  }));
+  const byId = new Map(people.map(p => [p.id, p]));
+  const seat = new Map(tables.flatMap((row,i) => row.map(key => [key,i] as const)));
+  const dims = dimensions(people.length, pairs.length, plan);
+  const cap = dims?.capacity ?? 0;
+  const stale = !!tables.length && (seat.size !== people.length ||
+    initial.tables.flat().some(i => !ids.has(i)) && !regenerated);
+  const done = pairs.filter(([a,b]) => seat.has(a) && seat.get(a) === seat.get(b)).length;
+  const m = people.filter(p => p.gender === "male").length;
+  const w = people.filter(p => p.gender === "female").length;
+  const sorted = people.filter(p => admin || seat.has(p.id)).sort((a,b) => a.name.localeCompare(b.name, locale, {numeric:true}));
+  const matches = (p: Person, text: string) => p.name.normalize("NFKC").toLowerCase().includes(text.normalize("NFKC").trim().toLowerCase());
+
+  function change(patch: Partial<Plan>, reset = true) {
+    setPlan(prev => ({ ...prev, ...(reset ? { tables: [] } : {}), ...patch }));
+    select([]);
+    setDirty(true);
+    setError("");
+  }
+
+  async function gender(person: Person, value: SeatGender) {
+    if (!syncGender) {
+      change({ genders: { ...genders, [person.id]: value } }, false);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/events/${id}/members/${person.id}`, {
+        method:"PATCH", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({gender: value === "unknown" ? "" : value})
+      });
+      if (!response.ok) throw Error();
+      setMembers(prev => prev.map(p => p.id === person.id ? { ...p, gender: value } : p));
+    } catch { setError(s.changed); }
+    finally { setBusy(false); }
+  }
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/events/${id}/seating`, {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(plan)
+      });
+      if (!res.ok) throw Error();
+      setDirty(false);
+    } catch { setError(s.changed); }
+    finally { setBusy(false); }
+  }
+
+  function exportCsv() {
+    const rows = sorted.map(p => [p.name, String((seat.get(p.id) ?? -1) + 1)]);
+    const csv = [[t.memberNamePlaceholder, s.table], ...rows].map(row => row.map(cell =>
+      '"' + (/^\s*[=+@-]|^[\t\r\n]/.test(cell) ? "'" : "") + cell.replaceAll('"','""') + '"'
+    ).join(",")).join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\uFEFF",csv], {type:"text/csv;charset=utf-8"}));
+    link.download = "kaihi-seating-" + id + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  }
+
+  function transfer(target: number, swap: number[] = []) {
+    const from = seat.get(selected[0]);
+    if (from === undefined || from === target || tables[target].length + selected.length - swap.length > cap) return;
+    const next = tables.map((row,i) => i === from ? [...row.filter(k => !selected.includes(k)), ...swap]
+      : i === target ? [...row.filter(k => !swap.includes(k)), ...selected] : row);
+    change({tables:next},false);
+  }
+
+  function run() {
+    const next = arrange(people, plan);
+    if (!next) return setError(s.invalid);
+    setRegenerated(true);
+    change({tables: next});
+    setList(false);
+    setEditing(false);
+    setQuery("");
+    if (window.innerWidth < 1024) document.getElementById("results")?.scrollIntoView();
+  }
+
+  return (
+    <div className="seating-planner space-y-5">
+      <Link href={`/e/${id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
+        <ArrowLeft size={16}/>{s.back}
+      </Link>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold text-indigo-600">{title}</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{s.seating}</h1>
+        </div>
+        {admin && <div className="flex flex-wrap items-center gap-2">
+          {tables.length > 0 && <span className="text-xs text-slate-500">{dirty ? s.draft : s.saved}</span>}
+          <button className={button} disabled={!tables.length || stale} onClick={exportCsv}><Download size={15}/> CSV</button>
+          <button className={primary} disabled={!tables.length || busy || stale || !dirty} onClick={save}><Save size={16}/>{s.save}</button>
+        </div>}
+      </header>
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      <div className={admin ? "grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]" : ""}>
+        {admin && <fieldset disabled={busy} className={panel + " min-w-0 space-y-5"}>
+          <h2 className="flex items-center gap-2 text-sm font-bold"><Users size={17}/> Kaihi · {s.sync}
+            <Check className="ml-auto text-teal-600" size={17}/></h2>
+          <div className="grid grid-cols-2 gap-2">
+            {[[s.total, people.length],[s.pairs,pairs.length],[t.male,m],[t.female,w]].map(([label,num],i) =>
+              <div key={label} className={"rounded-xl p-3 " + ["bg-slate-50","bg-violet-50 text-violet-800","bg-blue-50 text-blue-800","bg-pink-50 text-pink-800"][i]}>
+                <div className="text-xs font-medium">{label}</div><b className="text-xl">{num}</b>
+              </div>)}
+          </div>
+          <button className={button+" w-full"} aria-expanded={editing} onClick={() => {
+            setEditing(!editing);
+            if (!editing && window.innerWidth < 1024) requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView());
+          }}><Heart size={14}/>{s.manage} · {t.unspecified} {people.length-m-w}</button>
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            <div className="flex rounded-xl bg-slate-100 p-1">
+              {[s.per,s.count].map((label,i) => <button key={label} className={tab} aria-pressed={!!i===plan.byCount}
+                onClick={() => { if (!!i!==plan.byCount) change({byCount:!!i,size:i ? dims?.count ?? 1 : cap || 8}); }}>{label}</button>)}
+            </div>
+            <input type="number" min="1" max="9999" aria-label={plan.byCount?s.count:s.per} className={input+" w-full font-bold"}
+              value={plan.size || ""} onChange={e => change({size:Number(e.target.value)})}/>
+            <p className="text-xs text-slate-500">{!people.length ? s.noPeople : dims ? s.count+" "+dims.count+" · "+s.per+" "+cap : s.invalid}</p>
+          </div>
+          {(["balance","together"] as const).map(key => <label key={key} className="flex items-center justify-between gap-2 text-sm font-semibold">
+            {s[key]}<input className={toggle} type="checkbox" checked={plan[key]} onChange={() => change({[key]:!plan[key]})}/>
+          </label>)}
+          <button className={primary+" w-full py-3.5"} disabled={!dims} onClick={run}><Shuffle size={16}/>{s.run}</button>
+          <div className="space-y-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+            <div className="flex justify-between">{s.ratio}<b>{m} : {w}</b></div>
+            <div className="flex justify-between">{s.paired}<b>{done}/{pairs.length} · {pairs.length ? Math.round(100*done/pairs.length)+"%" : "—"}</b></div>
+          </div>
+          <p className="text-xs text-slate-500">{s.privacy}</p>
+        </fieldset>}
+        <div id="results" className="min-w-0 scroll-mt-20 space-y-4">
+          {editing && admin && <fieldset disabled={busy} className={panel+" min-w-0 space-y-3"}>
+            <div className="flex items-center justify-between gap-2"><h2 className="font-bold">{s.manage}</h2>
+              <button className={button} onClick={() => setEditing(false)}>{t.close}</button></div>
+            <p className="text-xs text-slate-500">{syncGender?s.synced:s.local}</p>
+            <input type="search" placeholder={s.search} className={input+" w-full"} value={filter} onChange={e => setFilter(e.target.value)}/>
+            <div className="max-h-96 divide-y divide-slate-100 overflow-auto p-1">
+              {sorted.filter(p => matches(p,filter)).map(p => {
+                const partner = pairs.find(pair => pair.includes(p.id))?.find(i => i !== p.id);
+                return <div className="space-y-2 py-3" key={p.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="break-all text-sm">{p.name} <small className="text-slate-400">#{p.id}</small></b>
+                    <select aria-label={p.name+" · "+s.pairs} className={input+" max-w-full"} value={partner ?? ""}
+                      onChange={e => {
+                        const other = Number(e.target.value);
+                        const next = pairs.filter(pair => !pair.includes(p.id));
+                        if (other) next.push([p.id,other]);
+                        const updated = dimensions(people.length,next.length,plan);
+                        const invalid = !updated || updated.count !== tables.length ||
+                          tables.some(row => row.length > updated.capacity) ||
+                          (!!other && plan.together && seat.get(p.id)!==seat.get(other));
+                        change({pairs:next},invalid);
+                      }}>
+                      <option value="">{s.partner}</option>
+                      {sorted.filter(q => q.id!==p.id && (!q.pairId || q.id===partner)).map(q =>
+                        <option key={q.id} value={q.id}>♥ {q.name} #{q.id}</option>)}
+                    </select>
+                  </div>
+                  <GenderSelect compact value={p.gender==="unknown"?"":p.gender} onChange={g => gender(p,g || "unknown")}/>
+                </div>;
+              })}
+            </div>
+          </fieldset>}
+          <section className={panel}>
+            <div className="flex rounded-xl bg-slate-100 p-1 sm:max-w-sm">
+              <button className={tab} aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid size={15}/>{s.floor}</button>
+              <button className={tab} aria-pressed={list} onClick={() => {setList(true);select([]);}}><List size={16}/>{s.list}</button>
+            </div>
+            {stale && admin && <p className="mt-3 text-sm text-amber-800">{s.stale}</p>}
+            {!tables.length ? <div className="flex min-h-56 flex-col items-center justify-center gap-4 text-center text-sm text-slate-500">
+              <LayoutGrid className="rounded-2xl bg-indigo-50 p-3 text-indigo-500" size={56}/>
+              {admin ? s.start : s.empty}
+            </div> : list ? <>
+              <input type="search" className={input+" my-4 w-full"} placeholder={s.search} value={query} onChange={e => setQuery(e.target.value)}/>
+              {!sorted.some(p => matches(p,query)) && <p className="text-sm text-slate-500">{s.noResults}</p>}
+              <ul className="divide-y divide-slate-100">
+                {sorted.filter(p => matches(p,query)).map(p => <li key={p.id} className="flex items-center justify-between gap-2 py-3 text-sm">
+                  <span className="break-all font-semibold">{p.name}</span>
+                  <b className="shrink-0 rounded-lg bg-indigo-50 px-3 py-1.5 text-indigo-700">{seat.has(p.id)?s.table+" "+(seat.get(p.id)!+1):s.missing}</b>
+                </li>)}
+              </ul>
+            </> : <>
+              {admin && <div className="my-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                {s.hint}
+                {!!selected.length && <button className={button} onClick={() => select([])}>{selected.map(i => byId.get(i)?.name).join(" ♥ ")} · {s.cancel}</button>}
+              </div>}
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {tables.map((row,i) => {
+                  const guests = row.map(k => byId.get(k)!);
+                  const target = selected.length > 0 && !row.includes(selected[0]);
+                  return <article key={i} className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-bold">{s.table} {String(i+1).padStart(2,"0")}</h3>
+                      {admin && <span className="text-xs font-bold text-slate-600">{row.length}/{cap} {row.length>=cap && s.full}</span>}
+                    </div>
+                    {admin && <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                      <span className="text-blue-700">{t.male} {guests.filter(p => p.gender==="male").length}</span>
+                      <span className="text-pink-700">{t.female} {guests.filter(p => p.gender==="female").length}</span>
+                      <span className="text-slate-500">{t.unspecified} {guests.filter(p => p.gender==="unknown").length}</span>
+                    </div>}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {groupPeople(guests,true).map(group =>
+                        <div key={group[0].id} className={"flex max-w-full flex-wrap items-center gap-1 rounded-xl "+(group.length===2?"bg-rose-50 p-1 ring-1 ring-rose-200":"")}>
+                          {group.map((p,j) => {
+                            const unit = plan.together ? group.map(q => q.id) : [p.id];
+                            const active = selected.includes(p.id);
+                            const swap = target && unit.length===selected.length;
+                            const tone = genderTone(p.gender==="unknown"?"":p.gender);
+                            return <button key={p.id} disabled={!admin || busy || stale || (target && !swap)}
+                              aria-pressed={active} onClick={() => swap ? transfer(i,unit) : select(active?[]:unit)}
+                              className={tone+" max-w-full break-all rounded-lg px-2.5 py-2 text-xs font-bold aria-pressed:ring-2 aria-pressed:ring-indigo-600 enabled:hover:brightness-95"}>
+                              {p.pairId && (!j || group.length===1) ? <span className="text-rose-600">♥{!plan.together ? pairs.findIndex(pair => pair.includes(p.id))+1 : ""} </span>:null}
+                              {p.name}{swap && " · "+s.swap}
+                            </button>;
+                          })}
+                        </div>)}
+                    </div>
+                    {target && <button className={button+" mt-4 w-full"} disabled={busy || row.length+selected.length>cap} onClick={() => transfer(i)}>{s.move} → {s.table} {i+1}</button>}
+                  </article>;
+                })}
+              </div>
+            </>}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -23,8 +23,9 @@ export async function generateMetadata({
 }
 
 export default async function EventRoulettePage({
-  params,
+  params, searchParams,
 }: {
+  searchParams: Promise<{ mode?: string }>;
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
@@ -33,5 +34,5 @@ export default async function EventRoulettePage({
     return <EventNotFound />;
   }
 
-  return <MarbleRoulette event={event} />;
+  return <MarbleRoulette event={event} all={(await searchParams).mode === "all"} />;
 }

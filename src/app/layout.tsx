@@ -42,7 +42,7 @@ export default function RootLayout({
         <I18nProvider>
           <div className="flex min-h-screen flex-col">
             <AppHeader />
-            <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6">
+            <main className="mx-auto w-full max-w-3xl has-[.seating-planner]:max-w-6xl flex-1 px-4 pb-16 pt-6">
               {children}
             </main>
             <footer className="relative z-10 border-t border-slate-200/70 bg-white/60 py-5 text-center text-xs text-slate-400 backdrop-blur-xs">

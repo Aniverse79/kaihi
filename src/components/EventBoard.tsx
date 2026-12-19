@@ -3,7 +3,7 @@
 import type { Gender } from "@/lib/types";
 import { GenderSelect, GenderIcon, genderTone } from "./GenderSelect";
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { EventTools } from "./EventTools";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
@@ -15,7 +15,7 @@ import {
   Circle,
   Clock,
   Copy,
-  Dices,
+
   Download,
   ExternalLink,
   EyeOff,
@@ -1325,42 +1325,12 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
 
     if (key === "game") {
       return (
-        <section
-          key="game"
-          className={`relative overflow-hidden rounded-3xl border border-fuchsia-200/80 p-5 shadow-xs sm:p-6 ${cardSurface}`}
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white shadow-md shadow-indigo-500/20">
-                <Dices className="h-6 w-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
-                    {t.gameCardTitle}
-                  </h2>
-                  <span className="rounded-full bg-fuchsia-50 px-2 py-0.5 text-[10px] font-bold text-fuchsia-700 ring-1 ring-inset ring-fuchsia-200">
-                    FREE FOR ALL
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {t.gameCardDesc}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center justify-end gap-2">
-              <Link
-                href={`/e/${event.id}/roulette`}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-indigo-600/20 transition hover:opacity-95 active:scale-95 sm:text-sm"
-              >
-                <Dices className="h-4 w-4" />
-                <span>{t.gameCardButton}</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-              {renderReorderControls("game")}
-            </div>
+        <section key="game" className={`rounded-3xl border border-indigo-100 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-extrabold">{t.sectionNames.game}</h2>
+            {renderReorderControls("game")}
           </div>
+          <EventTools id={event.id} />
         </section>
       );
     }

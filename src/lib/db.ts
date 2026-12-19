@@ -147,6 +147,7 @@ async function getPgPool(): Promise<Pool> {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS seating_plan TEXT NOT NULL DEFAULT '';
         ALTER TABLE events ADD COLUMN IF NOT EXISTS allow_self_check_in INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE events ADD COLUMN IF NOT EXISTS collect_gender INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE members ADD COLUMN IF NOT EXISTS attended INTEGER NOT NULL DEFAULT 0;
@@ -255,6 +256,9 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("custom_cover")) {
     db.exec("ALTER TABLE events ADD COLUMN custom_cover TEXT NOT NULL DEFAULT ''");
   }
+  if (!colNames.has("seating_plan")) {
+    db.exec("ALTER TABLE events ADD COLUMN seating_plan TEXT NOT NULL DEFAULT ''");
+  }
   if (!colNames.has("allow_self_check_in")) {
     db.exec("ALTER TABLE events ADD COLUMN allow_self_check_in INTEGER NOT NULL DEFAULT 0");
   }
@@ -297,6 +301,7 @@ export function generateEventSlug(length = 8): string {
 }
 
 export interface RawEventRow {
+  seating_plan: string;
   id: string;
   title: string;
   event_date: string;
@@ -1127,4 +1132,14 @@ export async function deleteMember(
     .prepare("DELETE FROM members WHERE event_id = ? AND id = ?")
     .run(eventId, memberId);
   return Number(result.changes) > 0;
+}
+
+export async function saveSeating(id: string, json: string) {
+  if (getPostgresUrl()) {
+    const pool = await getPgPool();
+    await pool.query("UPDATE events SET seating_plan = $1 WHERE id = $2", [json,id]);
+  } else {
+    const db = await getSqliteDb();
+    db.prepare("UPDATE events SET seating_plan = ? WHERE id = ?").run(json,id);
+  }
 }
