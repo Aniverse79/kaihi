@@ -37,7 +37,7 @@ export function GameFrame({children, speed, setSpeed, ...props}: Props & {
   const [zoom,setZoom] = useState(100);
   useEffect(()=>{
     const sync = ()=>setFull(document.fullscreenElement===root.current);
-    const escape = (e:KeyboardEvent)=>{ if(e.key==="Escape" && !document.fullscreenElement) setFull(false); };
+    const escape = (e:KeyboardEvent)=>{ if(e.key==="Escape" && !document.fullscreenElement && !root.current?.querySelector("dialog[open]")) setFull(false); };
     document.addEventListener("fullscreenchange",sync);
     window.addEventListener("keydown",escape);
     return ()=>{

@@ -1,5 +1,6 @@
 "use client";
 
+import { Fireworks } from "./WinnerPopup";
 import { GameSwitch } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
 
@@ -2115,6 +2116,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         {/* Winner Celebration Modal inside Arena (works in Fullscreen too!) */}
         {showWinnerModal && winner && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
+            <Fireworks/>
             <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-3xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-inner">
                 <Crown className="h-8 w-8" />

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { GameFrame } from "./GameFrame";
-import { GameResultActions } from "./GameResultActions";
+import { WinnerPopup } from "./WinnerPopup";
 import { useI18n } from "./I18nProvider";
 import { displayGameName } from "@/lib/gameNames";
 import { loadSurvivors } from "@/lib/gameSurvivors";
@@ -152,6 +152,6 @@ export function NameWheel({event}: {event:EventDTO}) {
         </div>
       </div>
     </div>
-    {winner && <GameResultActions event={event} game="wheel" winners={history.map(m=>m.name)}/>}
+    {winner && <WinnerPopup event={event} game="wheel" replay={eligible.length ? spin : undefined} winners={history.map(m=>m.name)}/>}
   </GameFrame>;
 }

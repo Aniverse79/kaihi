@@ -1,7 +1,7 @@
 "use client";
 
 import { GameFrame } from "./GameFrame";
-import { GameResultActions } from "./GameResultActions";
+import { WinnerPopup } from "./WinnerPopup";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -583,7 +583,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
               <RotateCcw className="h-4 w-4" />
               {st.again}
             </button>
-            <GameResultActions event={event} game="slot" winners={results.map(row => row.name)} />
+            <WinnerPopup event={event} game="slot" replay={resetToSetup} winners={results.map(row => row.name)} />
           </div>
         </div>
       )}

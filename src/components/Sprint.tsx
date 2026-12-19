@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "./I18nProvider";
 import { GameFrame } from "./GameFrame";
-import { GameResultActions } from "./GameResultActions";
+import { WinnerPopup } from "./WinnerPopup";
 import { displayGameName } from "@/lib/gameNames";
 import { loadSurvivors } from "@/lib/gameSurvivors";
 import { rouletteAudio } from "@/lib/rouletteAudio";
@@ -143,7 +143,7 @@ export function Sprint({event}: {event: EventDTO}) {
       {done && <div className="space-y-3 rounded-3xl bg-white p-4 shadow-md">
         <h2 className="text-lg font-black">🏆 {t[7]}</h2>
         <ol className="max-h-60 overflow-auto">{order.map(({person,run},i)=><li key={person.id} className={"flex justify-between rounded-lg p-2 tabular-nums "+(i<amount?"bg-amber-100 font-bold":"")}><span>{i+1}. {displayGameName(person.name)}</span><span>{run.finish.toFixed(3)} s</span></li>)}</ol>
-        <GameResultActions event={event} game="race" winners={winners}/>
+        <WinnerPopup event={event} game="race" replay={start} standings={order.map(row=>row.person.name)} winners={winners}/>
       </div>}
     </>}
   </GameFrame>;

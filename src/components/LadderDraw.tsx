@@ -1,7 +1,7 @@
 "use client";
 
 import { GameFrame } from "./GameFrame";
-import { GameResultActions } from "./GameResultActions";
+import { WinnerPopup } from "./WinnerPopup";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -81,6 +81,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   const [speed,setSpeed] = useState(1);
   const t = ladderLabels[locale];
   const [incoming, setIncoming] = useState<string[] | null>(null);
+  const [lastGroup,setLastGroup] = useState(0);
   const [group, setGroup] = useState(0);
   const [skills, setSkills] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -114,6 +115,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     const round = rounds[i];
     return round ? people.map((member, lane) => ({ member, rank: round.ranks[round.finish[lane]] })) : [];
   }).sort((a,b) => a.rank - b.rank);
+  const nextGroup = groups.findIndex((_,i)=>!rounds[i]);
   const count = Math.min(ranking.length, advance ?? groups.length);
   const x = (lane: number) => (lane + 0.5) * 100 / members.length;
 
@@ -137,6 +139,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
         frame.current = requestAnimationFrame(animate);
       } else {
         rouletteAudio.playWinnerFanfare();
+        setLastGroup(group);
         setRounds(previous => ({ ...previous, [group]: round }));
         setActive(null);
       }
@@ -207,12 +210,18 @@ export function LadderDraw({ event }: { event: EventDTO }) {
         </div>
       )}
 
+      {!active && !complete && Object.keys(rounds).length > 0 && (
+        <WinnerPopup key={Object.keys(rounds).length} event={event} game="ladder" nextGroup
+          winners={ranking.filter(row=>row.rank===0 && groups[lastGroup].includes(row.member)).map(row=>row.member.name)}
+          standings={ranking.filter(row=>groups[lastGroup].includes(row.member)).map(row=>row.member.name)}
+          replay={()=>{setFollow(null);setGroup(nextGroup);}}/>
+      )}
       {complete ? (
         <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-indigo-50 p-4">
           <label className="flex items-center gap-2 text-sm font-bold">{t.count}
             <input type="number" min={1} max={ranking.length} value={count} onChange={e => setAdvance(Math.max(1, Math.min(ranking.length, Number(e.target.value))))} className="w-20 rounded-lg border px-2 py-1" />
           </label>
-          <GameResultActions event={event} game="ladder" winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
+          <WinnerPopup event={event} game="ladder" replay={()=>{setRounds({});setGroup(0);setFollow(null);setAdvance(null);}} winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
           <button type="button" onClick={() => { setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
         </footer>
       ) : members.length > 0 && <p className="text-sm text-slate-600">{t.pending}</p>}
