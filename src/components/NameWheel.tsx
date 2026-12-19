@@ -50,6 +50,22 @@ const Disc = memo(function Disc({ players }: { players: Players }) {
   </div>;
 });
 
+const glideMs = 3000;
+const glideDegrees = 90;
+
+// Match angular velocity at the transition, then coast to rest under constant friction.
+function wheelAngle(start: number, target: number, elapsed: number, fastMs: number) {
+  const remaining = Math.max(0, fastMs + glideMs - elapsed);
+  if (remaining <= glideMs) {
+    return target - glideDegrees * (remaining / glideMs) ** 2;
+  }
+  const entrySpeed = 2 * glideDegrees / glideMs;
+  const fastRemaining = fastMs - elapsed;
+  const brakingDistance = target - start - glideDegrees - entrySpeed * fastMs;
+  return target - glideDegrees - entrySpeed * fastRemaining
+    - brakingDistance * (fastRemaining / fastMs) ** 2;
+}
+
 export function NameWheel({event}: {event:EventDTO}) {
   const {locale} = useI18n();
   const t = words[locale];
@@ -85,6 +101,7 @@ export function NameWheel({event}: {event:EventDTO}) {
     const chosen = Math.floor(Math.random()*count);
     const start = rotation.current % 360;
     const target = 360*7 - (chosen+0.5)*360/count;
+    const fastMs = 3100 / speed;
     const began = performance.now();
     let previous = Math.floor(start*count/360);
     setDisc(eligible);
@@ -93,8 +110,9 @@ export function NameWheel({event}: {event:EventDTO}) {
     rouletteAudio.setEnabled(!muted);
     rouletteAudio.playLauncher();
     function animate(now:number){
-      const p = Math.max(0,Math.min(1,(now-began)*speed/6100));
-      const angle = target - (target-start)*(1-p)**3;
+      const elapsed = Math.max(0, now - began);
+      const p = Math.min(1, elapsed / (fastMs + glideMs));
+      const angle = wheelAngle(start, target, elapsed, fastMs);
       rotation.current = angle;
       if(wheel.current) wheel.current.style.transform = "rotate("+angle+"deg)";
       const sector = Math.floor(angle*count/360);
@@ -123,7 +141,7 @@ export function NameWheel({event}: {event:EventDTO}) {
     if(wheel.current) wheel.current.style.transform="rotate(0deg)";
   }
   return <GameFrame id={event.id} current="wheel" busy={busy} speed={speed} setSpeed={setSpeed}>
-    <div className="overflow-hidden rounded-3xl bg-slate-950 p-4 text-white shadow-xl sm:p-6">
+    <div className="overflow-hidden rounded-3xl bg-slate-950 p-2 text-white shadow-xl sm:p-6">
       <header className="flex items-center justify-between gap-3">
         <div><Link className="text-xs text-cyan-200" href={"/e/"+event.id}>← {t.back}</Link>
           <h1 className="text-2xl font-black">{t.title}</h1>
@@ -131,13 +149,13 @@ export function NameWheel({event}: {event:EventDTO}) {
         </div>
         <button aria-label={t.sound} aria-pressed={!muted} onClick={()=>{rouletteAudio.setEnabled(muted);setMuted(!muted)}} className="rounded-2xl bg-slate-800 p-3">{muted?<VolumeX/>:<Volume2/>}</button>
       </header>
-      <div className="mt-5 grid items-center gap-6 md:grid-cols-[1.65fr_1fr]">
-        <div className="relative mx-auto aspect-square w-full max-w-[min(64vh,720px)] rounded-full border-[7px] border-amber-300 bg-slate-800 p-1 shadow-[0_0_50px_#6366f155]">
+      <div className="mt-5 flex flex-col items-center gap-6">
+        <div className="relative mx-auto aspect-square w-full max-w-[min(84dvh,1120px)] rounded-full border-[7px] border-amber-300 bg-slate-800 p-1 shadow-[0_0_50px_#6366f155]">
           <div ref={wheel} className="size-full will-change-transform">{disc.length>0 && <Disc players={disc}/>}</div>
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 border-x-[15px] border-t-[34px] border-x-transparent border-t-amber-300 drop-shadow-lg"/>
           <button disabled={busy||!eligible.length} onClick={spin} className="absolute top-1/2 left-1/2 grid aspect-square w-[23%] -translate-1/2 place-items-center rounded-full border-4 border-white bg-amber-300 text-sm font-black text-slate-950 shadow-xl disabled:bg-slate-200 sm:text-xl">{busy?"•••":t.spin}</button>
         </div>
-        <div className="min-w-0 space-y-4">
+        <div className="w-full min-w-0 max-w-3xl space-y-4">
           <div className="rounded-2xl border border-white/15 bg-white/5 p-4 text-center">
             <p className="text-sm font-bold text-amber-200">{busy?t.busy:winner?"🏆 "+t.result:t.players}</p>
             <p aria-live={busy?"off":"polite"} className="mt-1 break-all text-2xl font-black">{winner?displayGameName(winner.name):busy && disc[index]?displayGameName(disc[index].name):pool.length}</p>
