@@ -431,6 +431,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const coverMeta = EVENT_COVERS[event.coverIcon] ?? EVENT_COVERS.none;
   const activeCoverSrc = event.customCover || coverMeta.imageUrl;
 
+  const menuClass = "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60 [&_svg]:size-3.5 [&_svg]:text-slate-500";
   const cardSurface =
     event.theme && event.theme !== "default"
       ? "bg-white/90 backdrop-blur-md"
@@ -1468,6 +1469,37 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   </span>
                 </div>
               )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={menuClass}
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  aria-busy={refreshing}
+                >
+                  <RefreshCw className={refreshing ? "animate-spin" : ""} />
+                  {t.refresh}
+                </button>
+                <button type="button" className={menuClass} onClick={handleShare}>
+                  {copiedKey === "link" ? <Check /> : <Share2 />}
+                  {copiedKey === "link" ? t.copied : t.share}
+                </button>
+                {event.isOrganizer ? (
+                  <a href="#organizer-panel" className={menuClass}>
+                    <ShieldCheck />
+                    {t.organizerModeActive}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className={menuClass}
+                    onClick={() => setPinModalOpen(true)}
+                  >
+                    <Lock />
+                    {t.organizerMode}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -1477,6 +1509,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
 
         {/* Bottom Dedicated Organizer Dock (Visible ONLY after unlocking Organizer Mode) */}
         <section
+          id="organizer-panel"
           className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}
         >
           {!event.isOrganizer ? (
