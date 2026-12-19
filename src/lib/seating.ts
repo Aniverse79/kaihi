@@ -186,3 +186,38 @@ export function rotateSeats(plan: Plan, count: number, random: boolean, fixed: b
   for (const {id,to} of moves) tables[to].push(id);
   return {tables, moves: moves.sort((a,b) => a.from - b.from)};
 }
+
+export type SeatTarget = { table: number; person?: number };
+
+export function moveSeats(plan: Plan, capacity: number, source: SeatTarget, dest: SeatTarget) {
+  const { tables, pairs, together } = plan;
+  const a = tables[source.table], b = tables[dest.table];
+  if (!a || !b || !a.length || capacity < 1) return null;
+  const unit = (id:number) => (together && pairs.find(pair => pair.includes(id))) || [id];
+  const moving = source.person === undefined ? a : unit(source.person);
+  if (!moving.every(id => a.includes(id))) return null;
+  const next = tables.slice();
+  if (source.person === undefined) {
+    if (a === b) return null;
+    const exchange = a.length + b.length > capacity;
+    next[source.table] = exchange ? b : [];
+    next[dest.table] = exchange ? a : [...b, ...a];
+    return next;
+  }
+  const receiving = dest.person === undefined ? [] : unit(dest.person);
+  if (!receiving.every(id => b.includes(id))) return null;
+  if (a === b) {
+    if (!receiving.length || moving.some(id => receiving.includes(id))) return null;
+    const swap = (id:number) => moving.includes(id) ? (id === moving[0] ? receiving : [])
+      : receiving.includes(id) ? (id === receiving[0] ? moving : []) : [id];
+    next[source.table] = a.flatMap(swap);
+    return next;
+  }
+  const replace = (row:number[], remove:number[], add:number[]) => {
+    if (!remove.length) return [...row,...add];
+    return row.flatMap(id => id === remove[0] ? add : remove.includes(id) ? [] : [id]);
+  };
+  next[source.table] = replace(a,moving,receiving);
+  next[dest.table] = replace(b,receiving,moving);
+  return next[source.table].length <= capacity && next[dest.table].length <= capacity ? next : null;
+}

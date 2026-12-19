@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rotateSeats, arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
+import { moveSeats, rotateSeats, arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
 
 function roster(n, pairs) {
   return Array.from({length:n}, (_, i) => ({
@@ -88,4 +88,18 @@ test("infeasible rotations never partially move people", () => {
   assert.equal(rotateSeats(p,2,true,true),null);
   assert.equal(rotateSeats({...p,tables:[[1,2]]},1,false,false),null);
   assert.ok(rotateSeats({...p,together:false},1,true,false));
+});
+
+test("move whole tables, combine groups and swap people without mutating the original plan", () => {
+  const p = {...blank,tables:[[1,2,3],[4,5],[6,7,8]],pairs:[[1,2]]};
+  const move = (a,b,cap=4) => moveSeats(p,cap,a,b);
+  assert.deepEqual(move({table:0},{table:1}),[[4,5],[1,2,3],[6,7,8]]);
+  assert.deepEqual(move({table:0},{table:1},5),[[],[4,5,1,2,3],[6,7,8]]);
+  assert.deepEqual(move({table:0,person:3},{table:1}),[[1,2],[4,5,3],[6,7,8]]);
+  assert.deepEqual(move({table:0,person:3},{table:2,person:7}),[[1,2,7],[4,5],[6,3,8]]);
+  assert.deepEqual(move({table:0,person:2},{table:1}),[[3],[4,5,1,2],[6,7,8]]);
+  assert.equal(move({table:0,person:1},{table:2}),null);
+  assert.equal(move({table:0,person:3},{table:2},3),null);
+  assert.deepEqual(move({table:2,person:6},{table:2,person:8}),[[1,2,3],[4,5],[8,7,6]]);
+  assert.deepEqual(p.tables,[[1,2,3],[4,5],[6,7,8]]);
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { SeatDrag } from "./SeatDrag";
 import { RoundTables } from "./RoundTables";
 import Link from "next/link";
 import { RotationPanel } from "./RotationPanel";
@@ -145,12 +146,17 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   }
 
+  function applyMove(next: number[][]) {
+    change({tables:next},false);
+    setPrevious(tables);
+  }
+
   function transfer(target: number, swap: number[] = []) {
     const from = seat.get(selected[0]);
     if (from === undefined || from === target || tables[target].length + selected.length - swap.length > cap) return;
     const next = tables.map((row,i) => i === from ? [...row.filter(k => !selected.includes(k)), ...swap]
       : i === target ? [...row.filter(k => !swap.includes(k)), ...selected] : row);
-    change({tables:next},false);
+    applyMove(next);
   }
 
   function run() {
@@ -218,8 +224,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
           {tables.length > 0 && !stale && <RotationPanel plan={plan}
             names={new Map(people.map(p => [p.id,p.name]))}
             apply={next => {
-              change({tables:next},false);
-              setPrevious(tables);
+              applyMove(next);
               setList(false);
               setEditing(false);
             }}
@@ -290,6 +295,8 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                 </li>)}
               </ul>
             </> : <>
+              <SeatDrag plan={plan} people={byId} capacity={cap} disabled={busy || stale || projecting}
+                apply={applyMove} undo={previous ? () => change({tables:previous},false) : null}>
               {!manual && <div className="hidden md:block">
                 <RoundTables tables={tables} people={byId} capacity={cap} title={title} projecting={false} exit={exit}/>
               </div>}
@@ -302,9 +309,9 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                 {tables.map((row,i) => {
                   const guests = row.map(k => byId.get(k)!);
                   const target = selected.length > 0 && !row.includes(selected[0]);
-                  return <article key={i} className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                  return <article data-seat-table={i} key={i} className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold">{s.table} {String(i+1).padStart(2,"0")}</h3>
+                      <h3 data-seat-grip="" className="font-bold">⠿ {s.table} {String(i+1).padStart(2,"0")}</h3>
                       {admin && <span className="text-xs font-bold text-slate-600">{row.length}/{cap} {row.length>=cap && s.full}</span>}
                     </div>
                     {admin && <div className="mt-1 flex flex-wrap gap-2 text-xs">
@@ -320,7 +327,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                             const active = selected.includes(p.id);
                             const swap = target && unit.length===selected.length;
                             const tone = genderTone(p.gender==="unknown"?"":p.gender);
-                            return <button key={p.id} disabled={!admin || busy || stale || (target && !swap)}
+                            return <button data-seat-person={p.id} key={p.id} disabled={!admin || busy || stale || (target && !swap)}
                               aria-pressed={active} onClick={() => swap ? transfer(i,unit) : select(active?[]:unit)}
                               className={tone+" max-w-full break-all rounded-lg px-2.5 py-2 text-xs font-bold aria-pressed:ring-2 aria-pressed:ring-indigo-600 enabled:hover:brightness-95"}>
                               {p.pairId && (!j || group.length===1) ? <span className="text-rose-600">♥{!plan.together ? pairs.findIndex(pair => pair.includes(p.id))+1 : ""} </span>:null}
@@ -334,6 +341,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                 })}
               </div>
               </div>
+              </SeatDrag>
             </>}
           </section>
         </div>

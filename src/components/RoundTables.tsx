@@ -101,9 +101,9 @@ export function RoundTables({tables,people,capacity,title,projecting,exit}: Prop
           const number = String(offset+j+1).padStart(2,"0");
           const summary = t.male+" "+male+" · "+t.female+" "+female+" · "+t.unspecified+" "+(row.length-male-female);
           const compact = row.length>10 || (projecting && bounds.w<300);
-          return <article className={styles.cell} key={number} aria-label={"Table "+number}>
+          return <article data-seat-table={offset+j} className={styles.cell} key={number} aria-label={"Table "+number}>
             <div className={compact ? styles.dense : styles.orbit}>
-              <div className={styles.disc} title={details?summary:undefined}>
+              <div data-seat-grip="" className={styles.disc} title={details?summary:undefined}>
                 <strong>Table {number}</strong>
                 <small>{row.length} / {capacity} {row.length===capacity && s.full}</small>
                 {details && <div className={styles.ratio}><i/>{male}<i/>{female}</div>}
@@ -113,7 +113,7 @@ export function RoundTables({tables,people,capacity,title,projecting,exit}: Prop
                 const x=Math.sin(theta), y=-Math.cos(theta);
                 const side = Math.abs(x)<.3 ? (y<0?"top":"bottom") : x<0?"left":"right";
                 const gender = details ? person.gender : "unknown";
-                return <div key={person.id} className={styles.guest} data-side={side} data-gender={gender}
+                return <div key={person.id} data-seat-person={person.id} className={styles.guest} data-side={side} data-gender={gender}
                   style={compact?undefined:{left:(50+21*x).toFixed(4)+"%", top:(50+27*y).toFixed(4)+"%"}}>
                   <Avatar gender={gender}/>
                   <span title={person.name}>{person.name}{details && person.pairId && <b> ♥</b>}</span>
