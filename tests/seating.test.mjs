@@ -103,3 +103,21 @@ test("move whole tables, combine groups and swap people without mutating the ori
   assert.deepEqual(move({table:2,person:6},{table:2,person:8}),[[1,2,3],[4,5],[8,7,6]]);
   assert.deepEqual(p.tables,[[1,2,3],[4,5],[6,7,8]]);
 });
+
+test("custom limits stay attached to table numbers through moves and shuffles", () => {
+  const p = {...blank,size:4,tables:[[1,2,3,4],[5,6,7,8],[9,10,11,12]],capacities:[5,4,4]};
+  const guests=roster(12,0);
+  const ids=guests.map(g=>g.id);
+  const tables=moveSeats(p,4,{table:1,person:5},{table:0});
+  assert.deepEqual(tables[0],[1,2,3,4,5]);
+  assert.ok(validPlan({...p,tables},ids));
+  assert.equal(moveSeats({...p,tables},4,{table:0},{table:2}),null);
+  assert.equal(moveSeats({...p,tables},4,{table:1,person:6},{table:0}),null);
+  for (const capacities of [[4,4,4],[5,4],[5,4,-1],[5,4,4.2],[5,4,10000],null]) {
+    assert.equal(validPlan({...p,tables,capacities},ids),false);
+  }
+  for(let i=0;i<50;i++){
+    const plan={...p,capacities:[5,3,4]};
+    assert.ok(validPlan({...plan,tables:arrange(guests,plan)},ids));
+  }
+});

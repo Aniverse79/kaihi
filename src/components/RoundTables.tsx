@@ -26,12 +26,14 @@ type Props = {
   tables: number[][];
   people: Map<number, Person>;
   capacity: number;
+  capacities?: number[];
+  onEdit?: (i:number) => void;
   title: string;
   projecting: boolean;
   exit: () => void;
 };
 
-export function RoundTables({tables,people,capacity,title,projecting,exit}: Props) {
+export function RoundTables({tables,people,capacity,capacities,onEdit,title,projecting,exit}: Props) {
   const {locale,t} = useI18n();
   const s = seatLabels(locale);
   const area = useRef<HTMLDivElement>(null);
@@ -98,16 +100,19 @@ export function RoundTables({tables,people,capacity,title,projecting,exit}: Prop
           const seated = groupPeople(row.map(id=>people.get(id)!),true).flat();
           const male = seated.filter(p=>p.gender==="male").length;
           const female = seated.filter(p=>p.gender==="female").length;
+          const limit = capacities?.[offset+j] ?? capacity;
           const number = String(offset+j+1).padStart(2,"0");
           const summary = t.male+" "+male+" · "+t.female+" "+female+" · "+t.unspecified+" "+(row.length-male-female);
           const compact = row.length>10 || (projecting && bounds.w<300);
           return <article data-seat-table={offset+j} className={styles.cell} key={number} aria-label={"Table "+number}>
             <div className={compact ? styles.dense : styles.orbit}>
-              <div data-seat-grip="" className={styles.disc} title={details?summary:undefined}>
+              <button type="button" data-seat-grip="" className={styles.disc} disabled={!onEdit}
+                onClick={() => onEdit?.(offset+j)} aria-label={"Table "+number+" · "+s.capacityTitle}
+                title={onEdit ? s.editCapacity+" · "+summary : undefined}>
                 <strong>Table {number}</strong>
-                <small>{row.length} / {capacity} {row.length===capacity && s.full}</small>
-                {details && <div className={styles.ratio}><i/>{male}<i/>{female}</div>}
-              </div>
+                <small>{row.length} / {limit} {row.length===limit && s.full}</small>
+                {details && <span className={styles.ratio}><i/>{male}<i/>{female}</span>}
+              </button>
               {seated.map((person,i)=>{
                 const theta = Math.PI*2*i/seated.length;
                 const x=Math.sin(theta), y=-Math.cos(theta);

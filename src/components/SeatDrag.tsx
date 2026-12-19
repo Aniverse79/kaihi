@@ -81,7 +81,7 @@ export function SeatDrag({children,plan,people,capacity,disabled,apply,undo}: Pr
     let action="";
     if (dest && (dest.table!==start.table || (start.person && dest.person && dest.person!==start.person))) {
       const next=moveSeats(plan,capacity,start,dest);
-      const exchange=start.person ? !!dest.person : plan.tables[start.table].length+plan.tables[dest.table].length>capacity;
+      const exchange=start.person ? !!dest.person : plan.tables[start.table].length+plan.tables[dest.table].length>(plan.capacities?.[dest.table] ?? capacity);
       hit.current?.setAttribute("data-drop",next?"ok":"blocked");
       action=" → "+(next ? (exchange?s.swap:s.move)+" · Table "+(dest.table+1) : s.noSpace);
     }
@@ -109,7 +109,7 @@ export function SeatDrag({children,plan,people,capacity,disabled,apply,undo}: Pr
     onPointerUp={up} onPointerCancel={clear} onLostPointerCapture={e=>{if(active.current?.dragging && e.target===e.currentTarget) clear();}}
     onClickCapture={e=>{if(suppress.current && e.detail){ e.preventDefault(); e.stopPropagation(); suppress.current=false; }}}>
     <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs leading-5 text-indigo-900">
-      <GripVertical size={16}/><span className="min-w-0 flex-1">{s.dragHint}</span>
+      <GripVertical size={16}/><span className="min-w-0 flex-1"><strong>{s.editCapacity}</strong> {s.dragHint}</span>
       {undo && <button disabled={disabled} className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 font-bold" onClick={()=>{setMessage("");undo();}}><Undo2 size={14}/>{s.undo}</button>}
     </div>
     {message && <p role="alert" className="mt-2 text-sm text-rose-700">{message}</p>}

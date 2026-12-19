@@ -10,6 +10,7 @@ export interface Plan {
   byCount: boolean;
   together: boolean;
   balance: boolean;
+  capacities?: number[];
   tables: number[][];
   pairs: number[][];
   genders: Record<number, SeatGender>;
@@ -53,13 +54,19 @@ export function groupPeople(people: Person[], together: boolean) {
 
 const delta = (p: Person) => p.gender === "male" ? 1 : p.gender === "female" ? -1 : 0;
 
+function validCapacities(plan: Plan, count: number) {
+  const limits = plan.capacities;
+  return limits === undefined || (Array.isArray(limits) && limits.length === count &&
+    limits.every(n => Number.isSafeInteger(n) && n >= 1 && n <= 9999));
+}
+
 export function arrange(people: Person[], plan: Plan): number[][] | null {
   const units = shuffle(groupPeople(people, plan.together));
   if (units.some(u => u.length > 2)) return null;
   const pairs = units.filter(u => u.length === 2);
   const dims = dimensions(people.length, pairs.length, plan);
-  if (!dims) return null;
-  const tables = Array.from({ length: dims.count }, () => ({ ids: [] as number[], diff: 0 }));
+  if (!dims || !validCapacities(plan,dims.count)) return null;
+  const tables = Array.from({ length: dims.count }, (_,i) => ({ limit: plan.capacities?.[i] ?? dims.capacity, ids: [] as number[], diff: 0 }));
   const singles = units.filter(u => u.length === 1).flat();
   // Place same-gender pairs before neutral pairs so opposite groups can cancel out.
   if (plan.balance) {
@@ -86,7 +93,7 @@ export function arrange(people: Person[], plan: Plan): number[][] | null {
     let score = Infinity;
     for (const table of tables) {
       const size = table.ids.length;
-      if (size + unit.length > dims.capacity) continue;
+      if (size + unit.length > table.limit) continue;
       // Keep pairs spread evenly so single seats never block a later pair.
       const cost = size * (unit.length === 2 ? 100 : 3)
         + (plan.balance ? 2 * table.diff * change : 0) + Math.random();
@@ -96,7 +103,7 @@ export function arrange(people: Person[], plan: Plan): number[][] | null {
     best.ids.push(...unit.map(p => p.id));
     best.diff += change;
   }
-  return shuffle(tables).map(t => t.ids);
+  return (plan.capacities ? tables : shuffle(tables)).map(t => t.ids);
 }
 
 export function validPlan(p: Plan, ids: number[]) {
@@ -104,11 +111,11 @@ export function validPlan(p: Plan, ids: number[]) {
       !p.genders || typeof p.genders !== "object" || Array.isArray(p.genders) ||
       [p.balance,p.together,p.byCount].some(v => typeof v !== "boolean")) return false;
   const dims = dimensions(ids.length, p.pairs.length, p);
-  if (!dims || p.tables.length !== dims.count) return false;
+  if (!dims || p.tables.length !== dims.count || !validCapacities(p,dims.count)) return false;
   const roster = new Set(ids);
   const seats = new Map<number, number>();
   for (const [i, table] of p.tables.entries()) {
-    if (!Array.isArray(table) || table.length > dims.capacity) return false;
+    if (!Array.isArray(table) || table.length > (p.capacities?.[i] ?? dims.capacity)) return false;
     for (const id of table) {
       if (!roster.has(id) || seats.has(id)) return false;
       seats.set(id, i);
@@ -194,12 +201,15 @@ export function moveSeats(plan: Plan, capacity: number, source: SeatTarget, dest
   const a = tables[source.table], b = tables[dest.table];
   if (!a || !b || !a.length || capacity < 1) return null;
   const unit = (id:number) => (together && pairs.find(pair => pair.includes(id))) || [id];
+  const sourceLimit = plan.capacities?.[source.table] ?? capacity;
+  const targetLimit = plan.capacities?.[dest.table] ?? capacity;
   const moving = source.person === undefined ? a : unit(source.person);
   if (!moving.every(id => a.includes(id))) return null;
   const next = tables.slice();
   if (source.person === undefined) {
     if (a === b) return null;
-    const exchange = a.length + b.length > capacity;
+    const exchange = a.length + b.length > targetLimit;
+    if (exchange && (a.length > targetLimit || b.length > sourceLimit)) return null;
     next[source.table] = exchange ? b : [];
     next[dest.table] = exchange ? a : [...b, ...a];
     return next;
@@ -219,5 +229,5 @@ export function moveSeats(plan: Plan, capacity: number, source: SeatTarget, dest
   };
   next[source.table] = replace(a,moving,receiving);
   next[dest.table] = replace(b,receiving,moving);
-  return next[source.table].length <= capacity && next[dest.table].length <= capacity ? next : null;
+  return next[source.table].length <= sourceLimit && next[dest.table].length <= targetLimit ? next : null;
 }

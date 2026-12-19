@@ -1,5 +1,11 @@
 import type { Locale } from "./types";
 const labels = {
+  editCapacity: ["卓番号をクリックして定員を変更","테이블 번호를 클릭하면 정원을 바꿀 수 있습니다.","Click a table number to edit its capacity."],
+  capacityTitle: ["定員を変更","정원 변경","Edit capacity"],
+  occupied: ["着席中","현재 배정 인원","Currently seated"],
+  tooSmall: ["着席人数より少なくするには、先に参加者を移動してください。","현재 인원보다 줄이려면 먼저 참가자를 다른 테이블로 옮겨 주세요.","Move guests first to reduce capacity below the current headcount."],
+  apply: ["適用","적용","Apply"],
+  customCap: ["個別定員","개별 정원","Custom capacities"],
   dragHint: ["卓番号をドラッグして全員を移動（定員超過時は卓を交換）。名前を卓にドロップして移動、名前同士で交換。","테이블 번호를 끌면 전원이 이동하고, 자리가 부족하면 두 테이블이 교환됩니다. 이름을 빈자리가 있는 테이블에 놓으면 이동하고, 다른 이름 위에 놓으면 자리를 교환합니다.","Drag the table number to move everyone or swap tables if space is limited. Drop a name on a table to move, or on another name to swap."],
   noSpace: ["空席不足","자리 부족","No space"],
   dropHelp: ["空席が足りません。ペアの人数を確認し、同じ人数の相手に重ねてください。","빈자리가 부족합니다. 동석 커플은 2명으로 계산하므로 같은 인원수의 상대 위에 놓아 교환하세요.","Not enough room. Drop on a group of equal size to swap. Linked pairs count as two."],

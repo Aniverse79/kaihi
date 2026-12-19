@@ -1,5 +1,6 @@
 "use client";
 
+import { CapacityDialog } from "./CapacityDialog";
 import { SeatDrag } from "./SeatDrag";
 import { RoundTables } from "./RoundTables";
 import Link from "next/link";
@@ -54,6 +55,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     };
   }, [id]);
   const [members, setMembers] = useState(roster);
+  const [editingTable,setEditingTable] = useState<number|null>(null);
   const [manual,setManual] = useState(false);
   const [projecting,setProjecting] = useState(false);
   useEffect(() => {
@@ -87,6 +89,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
   const seat = new Map(tables.flatMap((row,i) => row.map(key => [key,i] as const)));
   const dims = dimensions(people.length, pairs.length, plan);
   const cap = dims?.capacity ?? 0;
+  const limit = (i:number) => plan.capacities?.[i] ?? cap;
   const stale = !!tables.length && (seat.size !== people.length ||
     initial.tables.flat().some(i => !ids.has(i)) && !regenerated);
   const done = pairs.filter(([a,b]) => seat.has(a) && seat.get(a) === seat.get(b)).length;
@@ -97,7 +100,12 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
 
   function change(patch: Partial<Plan>, reset = true) {
     setPrevious(null);
-    setPlan(prev => ({ ...prev, ...(reset ? { tables: [] } : {}), ...patch }));
+    setPlan(prev => {
+      const next = { ...prev, ...(reset ? { tables: [] } : {}), ...patch };
+      const count = dimensions(people.length, next.pairs.length, next)?.count;
+      if ("size" in patch || "byCount" in patch || next.capacities?.length !== count) delete next.capacities;
+      return next;
+    });
     select([]);
     setDirty(true);
     setError("");
@@ -153,7 +161,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
 
   function transfer(target: number, swap: number[] = []) {
     const from = seat.get(selected[0]);
-    if (from === undefined || from === target || tables[target].length + selected.length - swap.length > cap) return;
+    if (from === undefined || from === target || tables[target].length + selected.length - swap.length > limit(target)) return;
     const next = tables.map((row,i) => i === from ? [...row.filter(k => !selected.includes(k)), ...swap]
       : i === target ? [...row.filter(k => !swap.includes(k)), ...selected] : row);
     applyMove(next);
@@ -173,7 +181,14 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
 
   return (
     <div className="seating-planner">
-      {projecting && <RoundTables tables={tables} people={byId} capacity={cap} title={title} projecting exit={exit}/>}
+      {editingTable !== null && <CapacityDialog index={editingTable} current={limit(editingTable)}
+        occupied={tables[editingTable].length} close={()=>setEditingTable(null)}
+        apply={value=>{
+          const capacities = tables.map((_,i)=>i===editingTable ? value : limit(i));
+          change({capacities:capacities.every(n=>n===cap) ? undefined : capacities},false);
+          setEditingTable(null);
+        }}/>}
+      {projecting && <RoundTables tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting exit={exit}/>}
       <div inert={projecting} className="space-y-5">
       <header className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -214,7 +229,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             </div>
             <input type="number" min="1" max="9999" aria-label={plan.byCount?s.count:s.per} className={input+" w-full font-bold"}
               value={plan.size || ""} onChange={e => change({size:Number(e.target.value)})}/>
-            <p className="text-xs text-slate-500">{!people.length ? s.noPeople : dims ? s.count+" "+dims.count+" · "+s.per+" "+cap : s.invalid}</p>
+            <p className="text-xs text-slate-500">{!people.length ? s.noPeople : dims ? s.count+" "+dims.count+" · "+(plan.capacities ? s.customCap+" · "+plan.capacities.reduce((a,b)=>a+b,0) : s.per+" "+cap) : s.invalid}</p>
           </div>
           {(["balance","together"] as const).map(key => <label key={key} className="flex items-center justify-between gap-2 text-sm font-semibold">
             {s[key]}<input className={toggle} type="checkbox" checked={plan[key]} onChange={() => change({[key]:!plan[key]})}/>
@@ -254,7 +269,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                         if (other) next.push([p.id,other]);
                         const updated = dimensions(people.length,next.length,plan);
                         const invalid = !updated || updated.count !== tables.length ||
-                          tables.some(row => row.length > updated.capacity) ||
+                          tables.some((row,i) => row.length > (plan.capacities?.[i] ?? updated.capacity)) ||
                           (!!other && plan.together && seat.get(p.id)!==seat.get(other));
                         change({pairs:next},invalid);
                       }}>
@@ -298,7 +313,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
               <SeatDrag plan={plan} people={byId} capacity={cap} disabled={busy || stale || projecting}
                 apply={applyMove} undo={previous ? () => change({tables:previous},false) : null}>
               {!manual && <div className="hidden md:block">
-                <RoundTables tables={tables} people={byId} capacity={cap} title={title} projecting={false} exit={exit}/>
+                <RoundTables tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting={false} onEdit={busy || stale ? undefined : setEditingTable} exit={exit}/>
               </div>}
               <div className={manual ? "" : "md:hidden"}>
               {admin && <div className="my-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
@@ -311,8 +326,11 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                   const target = selected.length > 0 && !row.includes(selected[0]);
                   return <article data-seat-table={i} key={i} className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 data-seat-grip="" className="font-bold">⠿ {s.table} {String(i+1).padStart(2,"0")}</h3>
-                      {admin && <span className="text-xs font-bold text-slate-600">{row.length}/{cap} {row.length>=cap && s.full}</span>}
+                      <button type="button" data-seat-grip="" disabled={busy || stale} onClick={()=>setEditingTable(i)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold" title={s.editCapacity}>
+                        ⠿ {s.table} {String(i+1).padStart(2,"0")} ✎
+                      </button>
+                      {admin && <span className="text-xs font-bold text-slate-600">{row.length}/{limit(i)} {row.length>=limit(i) && s.full}</span>}
                     </div>
                     {admin && <div className="mt-1 flex flex-wrap gap-2 text-xs">
                       <span className="text-blue-700">{t.male} {guests.filter(p => p.gender==="male").length}</span>
@@ -336,7 +354,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                           })}
                         </div>)}
                     </div>
-                    {target && <button className={button+" mt-4 w-full"} disabled={busy || row.length+selected.length>cap} onClick={() => transfer(i)}>{s.move} → {s.table} {i+1}</button>}
+                    {target && <button className={button+" mt-4 w-full"} disabled={busy || row.length+selected.length>limit(i)} onClick={() => transfer(i)}>{s.move} → {s.table} {i+1}</button>}
                   </article>;
                 })}
               </div>
