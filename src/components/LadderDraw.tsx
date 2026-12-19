@@ -20,27 +20,23 @@ export const ladderLabels = {
 type Member = EventDTO["members"][number];
 type Rung = { y: number; lane: number; bomb?: boolean };
 type Point = { t: number; lane: number; y: number };
-type Round = { rungs: Rung[]; paths: Point[][]; finish: number[]; ranks: number[]; swap?: [number, number] };
+type Round = { first:number; end:number; ticks:number[]; bombTime:number; swapTime:number; rungs: Rung[]; paths: Point[][]; finish: number[]; ranks: number[]; swap?: [number, number] };
 
 const colors = ["#2563eb", "#db2777", "#0f766e", "#b45309", "#7c3aed", "#0369a1"];
 const duration = 5800;
-const finishTime = 1.65;
-const joinTime = 0.17;
-const straightTime = 0.15;
-function finalLeg(rank: number, count: number) {
-  return 1 + 0.3 * rank / Math.max(1,count-1);
-}
 const bombAt = 0.44;
 const swapAt = 0.76;
 
 function makeRound(count: number, abilities: boolean, dense: boolean): Round {
-  const rungs: Rung[] = count < 2 ? [] : Array.from({ length: 8 }, (_, row) => ({
-    y: 0.08 + row * 0.105,
-    lane: Math.floor(Math.random() * (count - 1)),
-  }));
-  if (dense && count > 1) {
-    for (const y of [0.13,0.235,0.34,0.55,0.655,0.87]) {
-      rungs.push({y, lane: Math.floor(Math.random()*(count-1))});
+  const rungs: Rung[] = [];
+  const rows = dense ? 24 : 10;
+  for (let row=1; row<=rows && count>1; row++) {
+    const y = row/(rows+1);
+    if (abilities && (Math.abs(y-bombAt)<0.015 || Math.abs(y-swapAt)<0.015)) continue;
+    // Leave one lane between neighboring bridges so every turn is unambiguous.
+    for (let lane=count===2 ? 0 : Math.floor(Math.random()*2); lane<count-1;) {
+      rungs.push({y,lane});
+      lane += Math.random()<0.72 ? 2 : 3;
     }
   }
   if (abilities && count > 1) {
@@ -59,26 +55,40 @@ function makeRound(count: number, abilities: boolean, dense: boolean): Round {
       if (lane !== a && lane !== b) continue;
       points.push({ t: y, lane, y });
       lane = lane === a ? b : a;
-      points.push({ t: y + 0.022, lane, y });
+      points.push({ t: y, lane, y });
     }
     finish.push(lane);
     points.push({ t: 1, lane, y: 1 });
     return points;
   });
-  const ranks = Array.from({length: count}, (_, i) => i);
-  for (let i = count - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ranks[i], ranks[j]] = [ranks[j], ranks[i]];
-  }
-  const center = (count - 1) / 2;
-  paths.forEach((path,i)=>{
-    const lane = finish[i];
-    const depart = finalLeg(ranks[lane],count);
-    if (depart > 1) path.push({t:depart,lane,y:1});
-    path.push({t:depart+joinTime,lane:center,y:1.25});
-    path.push({t:depart+joinTime+straightTime,lane:center,y:1.5});
-  });
-  return { rungs, paths, finish, ranks, swap };
+  const center = (count-1)/2;
+  const ticks: number[] = [];
+  let bombTime = Infinity;
+  let swapTime = Infinity;
+  const arrivals = paths.map((path,i)=>{
+    const pace = 0.8 + Math.random()*0.45;
+    for (let j=1; j<path.length; j++) {
+      const from = path[j-1];
+      const to = path[j];
+      const crossing = from.lane !== to.lane;
+      const length = crossing ? 0.05 : to.y-from.y;
+      const segmentSpeed = pace * (0.65+Math.random()*0.7);
+      to.t = from.t + length/segmentSpeed;
+      if (crossing) {
+        ticks.push(from.t);
+        if (from.y===bombAt) bombTime = Math.min(bombTime,from.t);
+        if (from.y===swapAt) swapTime = Math.min(swapTime,from.t);
+      }
+    }
+    const merge = path[path.length-1].t + 0.18/pace;
+    const arrival = merge + 0.16/(0.7+Math.random()*0.65);
+    path.push({t:merge,lane:center,y:1.25},{t:arrival,lane:center,y:1.5});
+    return {lane:finish[i],arrival};
+  }).sort((a,b)=>a.arrival-b.arrival);
+  const ranks: number[] = [];
+  arrivals.forEach(({lane},rank)=>{ranks[lane]=rank;});
+  return { rungs, paths, finish, ranks, swap, ticks, bombTime, swapTime,
+    first:arrivals[0].arrival, end:arrivals[count-1].arrival+0.1 };
 }
 
 function position(path: Point[], progress: number) {
@@ -102,7 +112,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   const [rounds, setRounds] = useState<Record<number, Round>>({});
   const [active, setActive] = useState<Round | null>(null);
   const [follow,setFollow] = useState<number | null>(null);
-  const [dense,setDense] = useState(false);
+  const [dense,setDense] = useState(true);
   const [progress, setProgress] = useState(0);
   const [advance, setAdvance] = useState<number | null>(null);
   const frame = useRef(0);
@@ -123,7 +133,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   }, [event.members, incoming]);
   const members = groups[group] ?? [];
   const board = active ?? rounds[group];
-  const time = active ? progress : board ? finishTime : 0;
+  const time = active ? progress : board ? board.end : 0;
   const complete = groups.length > 0 && groups.every((_, i) => Boolean(rounds[i]));
   const ranking = groups.flatMap((people, i) => {
     const round = rounds[i];
@@ -143,14 +153,14 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     const began = performance.now();
     let lastStep = 0;
     const animate = (now: number) => {
-      const next = Math.min(finishTime, (now - began) * speed / duration);
+      const next = Math.min(round.end, (now - began) * speed / duration);
       setProgress(next);
-      if (round.rungs.some(r=>r.y>lastStep && r.y<=next)) rouletteAudio.playPegClink(0.55);
-      if (round.swap && lastStep < bombAt && next >= bombAt) rouletteAudio.playSuperBounce();
-      if (round.swap && lastStep < swapAt && next >= swapAt) rouletteAudio.playLauncher();
-      if (lastStep < 1 && next >= 1) rouletteAudio.playLauncher();
+      if (round.ticks.some(t=>t>lastStep && t<=next)) rouletteAudio.playPegClink(0.55);
+      if (round.swap && lastStep < round.bombTime && next >= round.bombTime) rouletteAudio.playSuperBounce();
+      if (round.swap && lastStep < round.swapTime && next >= round.swapTime) rouletteAudio.playLauncher();
+      if (lastStep < round.first && next >= round.first) rouletteAudio.playLauncher();
       lastStep = next;
-      if (next < finishTime) {
+      if (next < round.end) {
         frame.current = requestAnimationFrame(animate);
       } else {
         rouletteAudio.playWinnerFanfare();
@@ -163,8 +173,8 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   };
 
   const memberLabel = (member: Member) => displayGameName(member.name);
-  const status = board?.swap && time >= bombAt && time < bombAt + 0.19 ? t.bomb
-    : board?.swap && time >= swapAt && time < swapAt + 0.19 ? t.swap : "";
+  const status = board?.swap && time >= board.bombTime && time < board.bombTime + 0.19 ? t.bomb
+    : board?.swap && time >= board.swapTime && time < board.swapTime + 0.19 ? t.swap : "";
 
   return (
     <GameFrame id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}>
@@ -184,7 +194,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
         <div className="space-y-3 rounded-3xl border border-indigo-100 bg-white p-3 shadow-sm sm:p-5">
           <label className="flex items-center gap-2 text-sm font-bold text-indigo-800">
             <input type="checkbox" disabled={Boolean(active)} checked={dense} onChange={e=>setDense(e.target.checked)}/>
-            {{ko:"복잡한 사다리 · 가로줄 6개 추가",ja:"難しいコース · 横線を6本追加",en:"Extra crossings · 6 more rungs"}[locale]}
+            {{ko:"초복잡 사다리 · 24단",ja:"超複雑コース · 24段",en:"Expert ladder · 24 levels"}[locale]}
           </label>
           <p className="text-xs text-slate-600">{{ko:"이름을 누르면 경로가 강조됩니다.",ja:"名前を押すとコマが光ります。",en:"Tap a name to highlight its marker."}[locale]}</p>
           <nav className="flex flex-wrap gap-2">
@@ -200,24 +210,24 @@ export function LadderDraw({ event }: { event: EventDTO }) {
               <div className="grid items-end" style={{ gridTemplateColumns: "repeat(" + members.length + ", minmax(0,1fr))" }}>
                 {members.map((m,i) => <button type="button" key={m.id} aria-pressed={follow===i} onClick={()=>setFollow(follow===i ? null : i)} className="break-all rounded-lg px-1 py-1 text-center text-xs font-bold hover:bg-sky-100 aria-pressed:bg-amber-200" style={{ color: colors[i % colors.length] }}>{memberLabel(m)}</button>)}
               </div>
-              <div className="relative mt-5 mb-40 h-72">
+              <div className="relative mt-5 mb-[14rem] h-[26rem]">
                 <svg aria-hidden className="absolute top-full h-1/2 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                   {members.map((m,i)=><line key={m.id} x1={x(i)} y1="0" x2="50" y2="50" stroke={colors[i%colors.length]} strokeOpacity=".55" strokeWidth="4" vectorEffect="non-scaling-stroke"/>)}
                   <path d="M50 50 V100" stroke="#4f46e5" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
                 </svg>
                 <div className="absolute left-1/2 top-[150%] h-3 w-32 -translate-1/2 rounded-sm" style={{background:"repeating-conic-gradient(#0f172a 0 25%,white 0 50%) 0 0/12px 12px"}}/>
                 {members.map((m,i) => <div key={m.id} className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full opacity-50" style={{ background:colors[i%colors.length], left: x(i) + "%" }} />)}
-                {board?.rungs.filter(r => !r.bomb || time >= bombAt).map(r => <div key={r.y} className={"absolute h-1 -translate-y-1/2 rounded-full " + (r.bomb ? "bg-amber-500 shadow-[0_0_10px_#f59e0b]" : "bg-slate-400")} style={{ top: r.y * 100 + "%", left: x(r.lane) + "%", width: 100 / members.length + "%" }} />)}
-                {board?.swap && time >= swapAt && <div className="absolute h-0 border-t-2 border-dashed border-fuchsia-500" style={{ top: swapAt * 100 + "%", left: x(board.swap[0]) + "%", width: 100 / members.length + "%" }} />}
+                {board?.rungs.filter(r => !r.bomb || time >= board.bombTime).map(r => <div key={r.y+"-"+r.lane} className={"absolute h-1 -translate-y-1/2 rounded-full " + (r.bomb ? "bg-amber-500 shadow-[0_0_10px_#f59e0b]" : "bg-slate-400")} style={{ top: r.y * 100 + "%", left: x(r.lane) + "%", width: 100 / members.length + "%" }} />)}
+                {board?.swap && time >= board.swapTime && <div className="absolute h-0 border-t-2 border-dashed border-fuchsia-500" style={{ top: swapAt * 100 + "%", left: x(board.swap[0]) + "%", width: 100 / members.length + "%" }} />}
                 {members.map((m,i) => {
                   const point = board ? position(board.paths[i], time) : {lane:i,y:0};
                   const rank = board?.ranks[board.finish[i]];
                   if (rank && point.y >= 1.5) return null;
-                  return <span key={m.id} title={memberLabel(m)} className="absolute z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black text-white shadow" style={{ zIndex:rank===0 && time>=1?15:10, boxShadow:rank===0 && time>=1 || follow===i?"0 0 0 5px #facc15,0 0 18px #f59e0b":undefined, opacity:rank===0 && time>=1 || follow===null || follow===i?1:0.45, left:x(point.lane) + "%", top:point.y * 100 + "%", background:colors[i % colors.length] }}>{i + 1}</span>;
+                  return <span key={m.id} title={memberLabel(m)} className="absolute z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black text-white shadow" style={{ zIndex:board && rank===0 && time>=board.first?15:10, boxShadow:board && rank===0 && time>=board.first || follow===i?"0 0 0 5px #facc15,0 0 18px #f59e0b":undefined, opacity:board && rank===0 && time>=board.first || follow===null || follow===i?1:0.45, left:x(point.lane) + "%", top:point.y * 100 + "%", background:colors[i % colors.length] }}>{i + 1}</span>;
                 })}
                 {status && <p role="status" className="pointer-events-none absolute inset-x-0 top-2 z-20 mx-auto w-fit rounded-full bg-amber-300 px-4 py-1 font-black text-slate-900 shadow">{status}</p>}
               </div>
-              <div className="text-center text-sm font-black text-indigo-800">🏁 {board && time>=1+joinTime+straightTime ? memberLabel(members[board.finish.indexOf(board.ranks.indexOf(0))]) : "FINISH"}</div>
+              <div className="text-center text-sm font-black text-indigo-800">🏁 {board && time>=board.first ? memberLabel(members[board.finish.indexOf(board.ranks.indexOf(0))]) : "FINISH"}</div>
             </div>
           </div>
           {!rounds[group] && <button type="button" disabled={Boolean(active)} onClick={start} className="w-full rounded-xl bg-indigo-600 p-3 font-black text-white disabled:opacity-50">{t.start}</button>}
