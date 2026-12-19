@@ -1,5 +1,7 @@
 "use client";
 
+import type { Gender } from "@/lib/types";
+import { GenderSelect } from "./GenderSelect";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -76,6 +78,8 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
   const searchParams = useSearchParams();
 
   const [event, setEvent] = useState<EventDTO>(initialEvent);
+  const [expanded, setExpanded] = useState(false);
+  const [selfGender, setSelfGender] = useState<Gender>("");
   const [filter, setFilter] = useState<FilterTab>("all");
   const [search, setSearch] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -326,6 +330,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          gender: event.collectGender ? selfGender : undefined,
           name: selfName.trim(),
           status: selfStatus,
           paymentMethod: selfStatus === "reported" ? selfMethod : "",
@@ -340,6 +345,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         return;
       }
       setEvent(data.event);
+      setSelfGender("");
       setSelfName("");
       setSelfComment("");
       setSelfNotice(t.selfRegisterSuccess);
@@ -528,6 +534,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
           </div>
 
           <form onSubmit={handleSelfRegister} className="space-y-3">
+            {event.collectGender && <GenderSelect value={selfGender} onChange={setSelfGender} />}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
               <div className="sm:col-span-5">
                 <input
@@ -784,6 +791,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     if (key === "members") {
       return (
         <section
+          id="member-list"
           key="members"
           className={`rounded-3xl border border-slate-200/90 p-4 shadow-xs sm:p-6 ${cardSurface}`}
         >
@@ -802,6 +810,15 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             )}
             {renderReorderControls("members")}
           </div>
+          {event.collectGender && event.isOrganizer && (
+            <div className="mb-3 flex flex-wrap gap-2 text-xs font-medium text-slate-700">
+              {(["male", "female", ""] as const).map(gender => (
+                <span key={gender} className="rounded-full bg-slate-100 px-3 py-1">
+                  {gender ? t[gender] : t.unspecified} {event.members.filter(m => (m.gender ?? "") === gender).length}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Filter Pills + Search */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -853,7 +870,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 {t.emptyFilterResult}
               </div>
             ) : (
-              filteredMembers.map((m) => {
+              (expanded ? filteredMembers : filteredMembers.slice(0, 10)).map((m) => {
                 const isCustomAmount =
                   event.defaultAmount > 0 && m.amount !== event.defaultAmount;
                 const isConfirmed = m.status === "confirmed";
@@ -891,6 +908,9 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-bold text-slate-900 sm:text-base">
                               {m.name}
+                              {event.isOrganizer && event.collectGender && (
+                                <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">{m.gender ? t[m.gender] : t.unspecified}</span>
+                              )}
                             </span>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -1011,6 +1031,19 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
               })
             )}
           </div>
+          {filteredMembers.length > 10 && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => {
+                if (expanded) document.getElementById("member-list")?.scrollIntoView({ block: "start" });
+                setExpanded(!expanded);
+              }}
+              className="mt-3 w-full rounded-xl border border-indigo-100 bg-indigo-50 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+            >
+              {expanded ? t.collapseList : t.expandList + " (" + filteredMembers.length + ")"}
+            </button>
+          )}
         </section>
       );
     }
@@ -1285,254 +1318,11 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     <>
       <EventBackdrop theme={event.theme} />
       <div className="relative z-10 space-y-4">
-        {/* Newly Created Share Banner */}
-        {showCreatedBanner && (
-          <div className="relative rounded-3xl border border-indigo-200 bg-indigo-600 p-4 text-white shadow-md shadow-indigo-600/20 sm:p-5">
-            <button
-              type="button"
-              onClick={() => setShowCreatedBanner(false)}
-              className="absolute right-3.5 top-3.5 rounded-full p-1 text-indigo-200 hover:bg-white/15 hover:text-white"
-              aria-label={t.close}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2 text-indigo-100">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                URL Ready
-              </span>
-            </div>
-            <h2 className="mt-1 text-base font-bold sm:text-lg">
-              {t.shareBannerTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-indigo-100">{t.shareBannerDesc}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => copyText("banner-link", shareUrl)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-50"
-              >
-                {copiedKey === "banner-link" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    {t.copied}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    {t.copyLink}
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/80 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-indigo-500"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                {t.share}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Illustrated Event Invitation Header Card (Inspired by User Mockup) */}
-        <section
-          className={`overflow-hidden rounded-3xl border border-amber-200/70 shadow-sm ${cardSurface}`}
-        >
-          <div className="flex flex-col sm:flex-row">
-            {/* Optional Left/Top Event Cover Illustration or Custom Uploaded Photo */}
-            {activeCoverSrc && (
-              <div className="relative h-48 w-full shrink-0 overflow-hidden bg-amber-50 sm:h-auto sm:w-52 md:w-56">
-                <img
-                  src={activeCoverSrc}
-                  alt={event.title}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            )}
-
-            <div className="flex min-w-0 flex-1 flex-col justify-center p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  {event.isOrganizer && (
-                    <div className="mb-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        {t.organizerModeActive}
-                      </span>
-                    </div>
-                  )}
-
-                  <h1 className="break-words text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-                    {event.title}
-                  </h1>
-                </div>
-
-                {/* Scannable Mini QR Code -> Tap to Enlarge */}
-                <EventQrCode url={shareUrl} title={event.title} />
-              </div>
-
-              {/* Prominent Date+Weekday+Time Badge & Styled Google Map Bar */}
-              {(event.eventDate || event.eventTime || hasLocationBar) && (
-                <div className="mt-3.5 flex flex-wrap items-stretch gap-2.5">
-                  {(event.eventDate || event.eventTime) && (
-                    <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-3.5 py-2 text-sm font-extrabold text-slate-900 shadow-2xs sm:text-base">
-                      <Calendar className="h-4 w-4 shrink-0 text-amber-600" />
-                      <span className="tabular-nums">
-                        {[
-                          event.eventDate
-                            ? formatEventDateWithWeekday(event.eventDate, locale)
-                            : "",
-                          event.eventTime,
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      </span>
-                    </div>
-                  )}
-
-                  {hasLocationBar && (
-                    <div className="relative flex min-w-[260px] flex-1 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/90 py-1.5 pl-3.5 pr-2">
-                      <div className="z-10 flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-700 sm:text-sm">
-                        <MapPin className="h-4 w-4 shrink-0 text-rose-500" />
-                        <span className="break-words">
-                          {cleanedAddress || t.openMapButton}
-                        </span>
-                      </div>
-
-                      {resolvedMapUrl && (
-                        <div className="relative z-10 flex shrink-0 items-center gap-2">
-                          {/* Stylized mini-map accent + Google Map button */}
-                          <a
-                            href={resolvedMapUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"
-                          >
-                            <span>{t.openMapButton}</span>
-                            <ArrowUpRight className="h-3.5 w-3.5 text-indigo-600" />
-                          </a>
-                          <a
-                            href={resolvedMapUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={t.openMapButton}
-                            className="relative hidden h-9 w-14 overflow-hidden rounded-xl border border-slate-200/80 bg-[#edf2f7] sm:flex sm:items-center sm:justify-center"
-                          >
-                            {/* Subtle decorative mini-map street lines */}
-                            <svg
-                              viewBox="0 0 64 40"
-                              className="absolute inset-0 h-full w-full opacity-75"
-                              aria-hidden="true"
-                            >
-                              <rect width="64" height="40" fill="#eef4ee" />
-                              <path
-                                d="M0 12 L64 26 M18 0 L34 40 M46 0 L38 40"
-                                stroke="#ffffff"
-                                strokeWidth="4"
-                                fill="none"
-                              />
-                              <path
-                                d="M44 0 L64 16"
-                                stroke="#bae6fd"
-                                strokeWidth="6"
-                                fill="none"
-                              />
-                            </svg>
-                            <MapPin className="relative z-10 h-5 w-5 fill-rose-500 text-rose-600 drop-shadow-xs" />
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Warm Quote Box for Event Description */}
-              {event.description && (
-                <div className="mt-3.5 flex items-start gap-2 rounded-2xl border border-amber-200/70 bg-amber-50/45 px-4 py-3 text-sm leading-relaxed text-slate-800">
-                  <span
-                    aria-hidden="true"
-                    className="select-none font-serif text-xl leading-none text-amber-400"
-                  >
-                    “
-                  </span>
-                  <p className="flex-1 whitespace-pre-wrap break-words font-medium">
-                    {event.description}
-                  </p>
-                  <span
-                    aria-hidden="true"
-                    className="self-end select-none font-serif text-xl leading-none text-amber-400"
-                  >
-                    ”
-                  </span>
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  className={menuClass}
-                  onClick={handleRefresh}
-                  disabled={refreshing}
-                  aria-busy={refreshing}
-                >
-                  <RefreshCw className={refreshing ? "animate-spin" : ""} />
-                  {t.refresh}
-                </button>
-                <button type="button" className={menuClass} onClick={handleShare}>
-                  {copiedKey === "link" ? <Check /> : <Share2 />}
-                  {copiedKey === "link" ? t.copied : t.share}
-                </button>
-                {event.isOrganizer ? (
-                  <a href="#organizer-panel" className={menuClass}>
-                    <ShieldCheck />
-                    {t.organizerModeActive}
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    className={menuClass}
-                    onClick={() => setPinModalOpen(true)}
-                  >
-                    <Lock />
-                    {t.organizerMode}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Dynamic Reorderable Sections */}
-        {sectionOrder.map((secKey) => renderSection(secKey))}
-
-        {/* Bottom Dedicated Organizer Dock (Visible ONLY after unlocking Organizer Mode) */}
+        {event.isOrganizer && (
         <section
           id="organizer-panel"
           className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}
         >
-          {!event.isOrganizer ? (
-            <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-              <div className="text-center sm:text-left">
-                <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-slate-800 sm:justify-start">
-                  <Lock className="h-4 w-4 text-slate-500" />
-                  <span>{t.organizerPanelTitle}</span>
-                </div>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {t.organizerPanelHint}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPinModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                {t.organizerMode}
-              </button>
-            </div>
-          ) : (
             <div className="space-y-5">
               {/* Prominent Header + Large High-Visibility Exit Organizer Mode Button */}
               <div className="space-y-3">
@@ -1893,15 +1683,264 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 </div>
               </div>
             </div>
-          )}
         </section>
+        )}
+        {/* Newly Created Share Banner */}
+        {showCreatedBanner && (
+          <div className="relative rounded-3xl border border-indigo-200 bg-indigo-600 p-4 text-white shadow-md shadow-indigo-600/20 sm:p-5">
+            <button
+              type="button"
+              onClick={() => setShowCreatedBanner(false)}
+              className="absolute right-3.5 top-3.5 rounded-full p-1 text-indigo-200 hover:bg-white/15 hover:text-white"
+              aria-label={t.close}
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2 text-indigo-100">
+              <Sparkles className="h-4 w-4" />
+              <span className="text-xs font-bold uppercase tracking-wider">
+                URL Ready
+              </span>
+            </div>
+            <h2 className="mt-1 text-base font-bold sm:text-lg">
+              {t.shareBannerTitle}
+            </h2>
+            <p className="mt-0.5 text-xs text-indigo-100">{t.shareBannerDesc}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copyText("banner-link", shareUrl)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-50"
+              >
+                {copiedKey === "banner-link" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    {t.copied}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    {t.copyLink}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/80 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-indigo-500"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {t.share}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Illustrated Event Invitation Header Card (Inspired by User Mockup) */}
+        <section
+          className={`overflow-hidden rounded-3xl border border-amber-200/70 shadow-sm ${cardSurface}`}
+        >
+          <div className="flex flex-col sm:flex-row">
+            {/* Optional Left/Top Event Cover Illustration or Custom Uploaded Photo */}
+            {activeCoverSrc && (
+              <div className="relative h-48 w-full shrink-0 overflow-hidden bg-amber-50 sm:h-auto sm:w-52 md:w-56">
+                <img
+                  src={activeCoverSrc}
+                  alt={event.title}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+
+            <div className="flex min-w-0 flex-1 flex-col justify-center p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {event.isOrganizer && (
+                    <div className="mb-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {t.organizerModeActive}
+                      </span>
+                    </div>
+                  )}
+
+                  <h1 className="break-words text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                    {event.title}
+                  </h1>
+                </div>
+
+                {/* Scannable Mini QR Code -> Tap to Enlarge */}
+                <EventQrCode url={shareUrl} title={event.title} />
+              </div>
+
+              {/* Prominent Date+Weekday+Time Badge & Styled Google Map Bar */}
+              {(event.eventDate || event.eventTime || hasLocationBar) && (
+                <div className="mt-3.5 flex flex-wrap items-stretch gap-2.5">
+                  {(event.eventDate || event.eventTime) && (
+                    <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-3.5 py-2 text-sm font-extrabold text-slate-900 shadow-2xs sm:text-base">
+                      <Calendar className="h-4 w-4 shrink-0 text-amber-600" />
+                      <span className="tabular-nums">
+                        {[
+                          event.eventDate
+                            ? formatEventDateWithWeekday(event.eventDate, locale)
+                            : "",
+                          event.eventTime,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </span>
+                    </div>
+                  )}
+
+                  {hasLocationBar && (
+                    <div className="relative flex min-w-[260px] flex-1 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/90 py-1.5 pl-3.5 pr-2">
+                      <div className="z-10 flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-700 sm:text-sm">
+                        <MapPin className="h-4 w-4 shrink-0 text-rose-500" />
+                        <span className="break-words">
+                          {cleanedAddress || t.openMapButton}
+                        </span>
+                      </div>
+
+                      {resolvedMapUrl && (
+                        <div className="relative z-10 flex shrink-0 items-center gap-2">
+                          {/* Stylized mini-map accent + Google Map button */}
+                          <a
+                            href={resolvedMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"
+                          >
+                            <span>{t.openMapButton}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5 text-indigo-600" />
+                          </a>
+                          <a
+                            href={resolvedMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t.openMapButton}
+                            className="relative hidden h-9 w-14 overflow-hidden rounded-xl border border-slate-200/80 bg-[#edf2f7] sm:flex sm:items-center sm:justify-center"
+                          >
+                            {/* Subtle decorative mini-map street lines */}
+                            <svg
+                              viewBox="0 0 64 40"
+                              className="absolute inset-0 h-full w-full opacity-75"
+                              aria-hidden="true"
+                            >
+                              <rect width="64" height="40" fill="#eef4ee" />
+                              <path
+                                d="M0 12 L64 26 M18 0 L34 40 M46 0 L38 40"
+                                stroke="#ffffff"
+                                strokeWidth="4"
+                                fill="none"
+                              />
+                              <path
+                                d="M44 0 L64 16"
+                                stroke="#bae6fd"
+                                strokeWidth="6"
+                                fill="none"
+                              />
+                            </svg>
+                            <MapPin className="relative z-10 h-5 w-5 fill-rose-500 text-rose-600 drop-shadow-xs" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Warm Quote Box for Event Description */}
+              {event.description && (
+                <div className="mt-3.5 flex items-start gap-2 rounded-2xl border border-amber-200/70 bg-amber-50/45 px-4 py-3 text-sm leading-relaxed text-slate-800">
+                  <span
+                    aria-hidden="true"
+                    className="select-none font-serif text-xl leading-none text-amber-400"
+                  >
+                    “
+                  </span>
+                  <p className="flex-1 whitespace-pre-wrap break-words font-medium">
+                    {event.description}
+                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="self-end select-none font-serif text-xl leading-none text-amber-400"
+                  >
+                    ”
+                  </span>
+                </div>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={menuClass}
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  aria-busy={refreshing}
+                >
+                  <RefreshCw className={refreshing ? "animate-spin" : ""} />
+                  {t.refresh}
+                </button>
+                <button type="button" className={menuClass} onClick={handleShare}>
+                  {copiedKey === "link" ? <Check /> : <Share2 />}
+                  {copiedKey === "link" ? t.copied : t.share}
+                </button>
+                {event.isOrganizer ? (
+                  <a href="#organizer-panel" className={menuClass}>
+                    <ShieldCheck />
+                    {t.organizerModeActive}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className={menuClass}
+                    onClick={() => setPinModalOpen(true)}
+                  >
+                    <Lock />
+                    {t.organizerMode}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Dynamic Reorderable Sections */}
+        {sectionOrder.map((secKey) => renderSection(secKey))}
+
+        {!event.isOrganizer && (
+        <section
+
+          className={`rounded-3xl border border-slate-200/90 p-5 shadow-xs sm:p-6 ${cardSurface}`}
+        >
+
+            <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+              <div className="text-center sm:text-left">
+                <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-slate-800 sm:justify-start">
+                  <Lock className="h-4 w-4 text-slate-500" />
+                  <span>{t.organizerPanelTitle}</span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {t.organizerPanelHint}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinModalOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                {t.organizerMode}
+              </button>
+            </div>
+        </section>
+        )}
 
         {/* Modals */}
         <PinUnlockModal
           open={pinModalOpen}
           onClose={() => setPinModalOpen(false)}
           eventId={event.id}
-          onUnlocked={(updated) => setEvent(updated)}
+          onUnlocked={(updated) => { setEvent(updated); window.scrollTo(0, 0); }}
         />
 
         <ReportPaymentModal
@@ -1914,6 +1953,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         />
 
         <EditMemberModal
+          collectGender={event.collectGender}
           member={editingMember}
           eventId={event.id}
           onClose={() => setEditingMember(null)}
@@ -1921,6 +1961,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         />
 
         <AddMemberModal
+          collectGender={event.collectGender}
           open={addMemberOpen}
           eventId={event.id}
           defaultAmount={event.defaultAmount}

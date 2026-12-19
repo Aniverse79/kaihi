@@ -1,3 +1,4 @@
+import { parseGender } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import { getEventDTO, getRawEventById, registerSelfMember } from "@/lib/db";
@@ -29,6 +30,7 @@ export async function POST(
     const comment = String(body.comment ?? "").trim().slice(0, 200);
 
     await registerSelfMember(id, {
+      gender: parseGender(raw.collect_gender && body.gender),
       name,
       amount: Number(raw.default_amount),
       status,

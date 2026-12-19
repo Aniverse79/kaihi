@@ -1,5 +1,7 @@
 "use client";
 
+import type { Gender } from "@/lib/types";
+import { GenderSelect } from "./GenderSelect";
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +29,7 @@ import type { CurrencyCode, EventCoverId, EventTheme } from "@/lib/types";
 
 interface DraftMember {
   key: string;
+  gender?: Gender;
   name: string;
   amount: string;
   isCustom: boolean;
@@ -50,6 +53,7 @@ export function CreateEventForm() {
   const [customCover, setCustomCover] = useState("");
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [theme, setTheme] = useState<EventTheme>("default");
+  const [collectGender, setCollectGender] = useState(false);
   const [hideAmounts, setHideAmounts] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("JPY");
   const [defaultAmount, setDefaultAmount] = useState("5000");
@@ -202,6 +206,7 @@ export function CreateEventForm() {
           coverIcon,
           customCover,
           theme,
+          collectGender,
           hideAmounts,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
@@ -212,6 +217,7 @@ export function CreateEventForm() {
           lineNote: lineNote.trim(),
           pin,
           members: finalMembers.map((m) => ({
+            gender: collectGender ? m.gender : undefined,
             name: m.name.trim(),
             amount: Number(m.amount) || 0,
           })),
@@ -514,6 +520,10 @@ export function CreateEventForm() {
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-700">
+          {t.genderOption}
+          <input type="checkbox" checked={collectGender} onChange={e => setCollectGender(e.target.checked)} />
+        </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
           <div>
             <div className="text-xs font-bold text-slate-800">
@@ -583,8 +593,15 @@ export function CreateEventForm() {
           {members.map((m, idx) => (
             <div
               key={m.key}
-              className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2"
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2"
             >
+              {collectGender && (
+                <div className="order-last w-full">
+                  <GenderSelect value={m.gender} onChange={gender =>
+                    setMembers(rows => rows.map(row => row.key === m.key ? { ...row, gender } : row))
+                  } />
+                </div>
+              )}
               <span className="w-5 text-center text-xs font-medium text-slate-400 tabular-nums">
                 {idx + 1}
               </span>

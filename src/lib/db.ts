@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
 import {
+  type Gender,
   DEFAULT_SECTION_ORDER,
   type CurrencyCode,
   type EventCoverId,
@@ -146,6 +147,8 @@ async function getPgPool(): Promise<Pool> {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS collect_gender INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE members ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
 
         CREATE INDEX IF NOT EXISTS idx_members_event_id ON members(event_id, sort_order, id);
       `);
@@ -250,6 +253,13 @@ async function getSqliteDb(): Promise<SqliteDb> {
   if (!colNames.has("custom_cover")) {
     db.exec("ALTER TABLE events ADD COLUMN custom_cover TEXT NOT NULL DEFAULT ''");
   }
+  if (!colNames.has("collect_gender")) {
+    db.exec("ALTER TABLE events ADD COLUMN collect_gender INTEGER NOT NULL DEFAULT 0");
+  }
+  const memberCols = db.prepare("PRAGMA table_info(members)").all();
+  if (!memberCols.some(col => col.name === "gender")) {
+    db.exec("ALTER TABLE members ADD COLUMN gender TEXT NOT NULL DEFAULT ''");
+  }
   if (!colNames.has("hide_amounts")) {
     db.exec("ALTER TABLE events ADD COLUMN hide_amounts INTEGER NOT NULL DEFAULT 0");
   }
@@ -289,6 +299,7 @@ export interface RawEventRow {
   theme: string;
   cover_icon: string;
   custom_cover: string;
+  collect_gender: number;
   hide_amounts: number;
   section_order: string;
   currency: string;
@@ -306,6 +317,7 @@ export interface RawEventRow {
 interface RawMemberRow {
   id: number;
   event_id: string;
+  gender: Gender;
   name: string;
   amount: number;
   status: string;
@@ -322,6 +334,7 @@ function mapMember(row: RawMemberRow): MemberDTO {
   return {
     id: Number(row.id),
     eventId: row.event_id,
+    gender: row.gender,
     name: row.name,
     amount: Number(row.amount),
     status: row.status as PaymentStatus,
@@ -413,7 +426,12 @@ export async function getEventDTO(
       .all(eventId) as unknown as RawMemberRow[];
   }
 
-  const members = memberRows.map(mapMember);
+  const collectGender = Boolean(Number(raw.collect_gender));
+  const members = memberRows.map(row => {
+    const member = mapMember(row);
+    if (!isOrganizer || !collectGender) delete member.gender;
+    return member;
+  });
 
   return {
     id: raw.id,
@@ -426,6 +444,7 @@ export async function getEventDTO(
     theme: (raw.theme || "default") as EventTheme,
     coverIcon: (raw.cover_icon || "none") as EventCoverId,
     customCover: raw.custom_cover || "",
+    collectGender,
     hideAmounts: Boolean(Number(raw.hide_amounts || 0)),
     sectionOrder: normalizeSectionOrder(raw.section_order),
     currency: (raw.currency || "JPY") as CurrencyCode,
@@ -453,6 +472,7 @@ export interface CreateEventInput {
   theme: EventTheme;
   coverIcon: EventCoverId;
   customCover: string;
+  collectGender: boolean;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
   currency: CurrencyCode;
@@ -463,7 +483,7 @@ export interface CreateEventInput {
   lineUrl: string;
   lineNote: string;
   pinHash: string;
-  members: Array<{ name: string; amount: number }>;
+  members: Array<{ gender: Gender; name: string; amount: number }>;
 }
 
 export async function createEvent(input: CreateEventInput): Promise<string> {
@@ -486,8 +506,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           id, title, event_date, event_time, location, location_url, description,
           theme, cover_icon, custom_cover, hide_amounts, section_order,
           currency, default_amount, bank_info, paypay_info, payment_note,
-          line_url, line_note, pin_hash, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+          line_url, line_note, pin_hash, created_at, updated_at, collect_gender
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
         [
           slug,
           input.title,
@@ -511,6 +531,7 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
           input.pinHash,
           now,
           now,
+          input.collectGender ? 1 : 0,
         ]
       );
 
@@ -519,9 +540,9 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
         await client.query(
           `INSERT INTO members (
             event_id, name, amount, status, payment_method, comment,
-            sort_order, created_at, updated_at
-          ) VALUES ($1, $2, $3, 'unpaid', '', '', $4, $5, $6)`,
-          [slug, m.name, m.amount, i, now, now]
+            sort_order, created_at, updated_at, gender
+          ) VALUES ($1, $2, $3, 'unpaid', '', '', $4, $5, $6, $7)`,
+          [slug, m.name, m.amount, i, now, now, m.gender]
         );
       }
 
@@ -543,8 +564,8 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
         id, title, event_date, event_time, location, location_url, description,
         theme, cover_icon, custom_cover, hide_amounts, section_order,
         currency, default_amount, bank_info, paypay_info, payment_note,
-        line_url, line_note, pin_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        line_url, line_note, pin_hash, created_at, updated_at, collect_gender
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       slug,
       input.title,
@@ -567,18 +588,19 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       input.lineNote,
       input.pinHash,
       now,
-      now
+      now,
+      input.collectGender ? 1 : 0
     );
 
     const insertMember = db.prepare(
       `INSERT INTO members (
         event_id, name, amount, status, payment_method, comment,
-        sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, 'unpaid', '', '', ?, ?, ?)`
+        sort_order, created_at, updated_at, gender
+      ) VALUES (?, ?, ?, 'unpaid', '', '', ?, ?, ?, ?)`
     );
 
     input.members.forEach((m, index) => {
-      insertMember.run(slug, m.name, m.amount, index, now, now);
+      insertMember.run(slug, m.name, m.amount, index, now, now, m.gender);
     });
 
     db.exec("COMMIT");
@@ -601,6 +623,7 @@ export async function updateEventDetails(
     theme?: EventTheme;
     coverIcon?: EventCoverId;
     customCover?: string;
+    collectGender?: boolean;
     hideAmounts?: boolean;
     sectionOrder?: EventSectionKey[];
     currency?: CurrencyCode;
@@ -654,7 +677,7 @@ export async function updateEventDetails(
            location_url = $5, description = $6, theme = $7, cover_icon = $8,
            custom_cover = $9, hide_amounts = $10, section_order = $11, currency = $12,
            default_amount = $13, bank_info = $14, paypay_info = $15,
-           payment_note = $16, line_url = $17, line_note = $18, updated_at = $19
+           payment_note = $16, line_url = $17, line_note = $18, updated_at = $19, collect_gender = $21
        WHERE id = $20`,
       [
         nextTitle,
@@ -677,6 +700,7 @@ export async function updateEventDetails(
         nextLineNote,
         now,
         eventId,
+        Number(updates.collectGender ?? existing.collect_gender),
       ]
     );
     return;
@@ -689,7 +713,7 @@ export async function updateEventDetails(
          location_url = ?, description = ?, theme = ?, cover_icon = ?,
          custom_cover = ?, hide_amounts = ?, section_order = ?, currency = ?,
          default_amount = ?, bank_info = ?, paypay_info = ?,
-         payment_note = ?, line_url = ?, line_note = ?, updated_at = ?
+         payment_note = ?, line_url = ?, line_note = ?, updated_at = ?, collect_gender = ?
      WHERE id = ?`
   ).run(
     nextTitle,
@@ -711,6 +735,7 @@ export async function updateEventDetails(
     nextLineUrl,
     nextLineNote,
     now,
+    Number(updates.collectGender ?? existing.collect_gender),
     eventId
   );
 }
@@ -751,7 +776,8 @@ export async function getMemberById(
 export async function addMember(
   eventId: string,
   name: string,
-  amount: number
+  amount: number,
+  gender: Gender = ""
 ): Promise<MemberDTO> {
   const now = new Date().toISOString();
 
@@ -765,10 +791,10 @@ export async function addMember(
     const res = await pool.query<RawMemberRow>(
       `INSERT INTO members (
         event_id, name, amount, status, payment_method, comment,
-        sort_order, created_at, updated_at
-      ) VALUES ($1, $2, $3, 'unpaid', '', '', $4, $5, $6)
+        sort_order, created_at, updated_at, gender
+      ) VALUES ($1, $2, $3, 'unpaid', '', '', $4, $5, $6, $7)
       RETURNING *`,
-      [eventId, name, amount, nextOrder, now, now]
+      [eventId, name, amount, nextOrder, now, now, gender]
     );
     return mapMember(res.rows[0]);
   }
@@ -784,10 +810,10 @@ export async function addMember(
     .prepare(
       `INSERT INTO members (
         event_id, name, amount, status, payment_method, comment,
-        sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, 'unpaid', '', '', ?, ?, ?)`
+        sort_order, created_at, updated_at, gender
+      ) VALUES (?, ?, ?, 'unpaid', '', '', ?, ?, ?, ?)`
     )
-    .run(eventId, name, amount, maxRow.maxOrder + 1, now, now);
+    .run(eventId, name, amount, maxRow.maxOrder + 1, now, now, gender);
 
   return (await getMemberById(eventId, Number(result.lastInsertRowid)))!;
 }
@@ -795,6 +821,7 @@ export async function addMember(
 export async function registerSelfMember(
   eventId: string,
   input: {
+    gender: Gender;
     name: string;
     amount: number;
     status: "unpaid" | "reported";
@@ -817,8 +844,8 @@ export async function registerSelfMember(
     const res = await pool.query<RawMemberRow>(
       `INSERT INTO members (
         event_id, name, amount, status, payment_method, comment,
-        reported_at, sort_order, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        reported_at, sort_order, created_at, updated_at, gender
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       RETURNING *`,
       [
         eventId,
@@ -831,6 +858,7 @@ export async function registerSelfMember(
         nextOrder,
         now,
         now,
+        input.gender,
       ]
     );
     return mapMember(res.rows[0]);
@@ -847,8 +875,8 @@ export async function registerSelfMember(
     .prepare(
       `INSERT INTO members (
         event_id, name, amount, status, payment_method, comment,
-        reported_at, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        reported_at, sort_order, created_at, updated_at, gender
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       eventId,
@@ -860,7 +888,8 @@ export async function registerSelfMember(
       reportedAt,
       maxRow.maxOrder + 1,
       now,
-      now
+      now,
+      input.gender
     );
 
   return (await getMemberById(eventId, Number(result.lastInsertRowid)))!;
@@ -942,6 +971,7 @@ export async function updateMemberByOrganizer(
   eventId: string,
   memberId: number,
   updates: {
+    gender?: Gender;
     name?: string;
     amount?: number;
     status?: PaymentStatus;
@@ -978,7 +1008,7 @@ export async function updateMemberByOrganizer(
     const res = await pool.query<RawMemberRow>(
       `UPDATE members
        SET name = $1, amount = $2, status = $3, payment_method = $4, comment = $5,
-           reported_at = $6, confirmed_at = $7, updated_at = $8
+           reported_at = $6, confirmed_at = $7, updated_at = $8, gender = $11
        WHERE event_id = $9 AND id = $10
        RETURNING *`,
       [
@@ -992,6 +1022,7 @@ export async function updateMemberByOrganizer(
         now,
         eventId,
         memberId,
+        updates.gender ?? existing.gender ?? "",
       ]
     );
     return res.rows[0] ? mapMember(res.rows[0]) : null;
@@ -1001,7 +1032,7 @@ export async function updateMemberByOrganizer(
   db.prepare(
     `UPDATE members
      SET name = ?, amount = ?, status = ?, payment_method = ?, comment = ?,
-         reported_at = ?, confirmed_at = ?, updated_at = ?
+         reported_at = ?, confirmed_at = ?, updated_at = ?, gender = ?
      WHERE event_id = ? AND id = ?`
   ).run(
     nextName,
@@ -1012,6 +1043,7 @@ export async function updateMemberByOrganizer(
     reportedAt,
     confirmedAt,
     now,
+    updates.gender ?? existing.gender ?? "",
     eventId,
     memberId
   );

@@ -1,3 +1,4 @@
+import { parseGender } from "@/lib/types";
 import { NextResponse } from "next/server";
 import {
   createOrganizerToken,
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
       const code = e instanceof Error ? e.message : "INVALID_IMAGE";
       return NextResponse.json({ error: code }, { status: 400 });
     }
+    const collectGender = body.collectGender === true;
     const hideAmounts = Boolean(body.hideAmounts);
     const sectionOrder = normalizeSectionOrder(body.sectionOrder);
     const currencyRaw = String(body.currency ?? "JPY").toUpperCase() as CurrencyCode;
@@ -92,7 +94,8 @@ export async function POST(request: Request) {
 
     const rawMembers = Array.isArray(body.members) ? body.members : [];
     const members = rawMembers
-      .map((m: { name?: unknown; amount?: unknown }) => ({
+      .map((m: { gender?: unknown; name?: unknown; amount?: unknown }) => ({
+        gender: parseGender(collectGender && m?.gender),
         name: String(m?.name ?? "").trim().slice(0, 60),
         amount: Math.max(
           0,
@@ -116,6 +119,7 @@ export async function POST(request: Request) {
       theme,
       coverIcon,
       customCover,
+      collectGender,
       hideAmounts,
       sectionOrder,
       currency,

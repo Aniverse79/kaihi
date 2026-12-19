@@ -72,6 +72,13 @@ export interface Dictionary {
   deleteEventConfirm: string;
   themeSectionLabel: string;
   themes: Record<EventTheme, string>;
+  genderOption: string;
+  genderHint: string;
+  male: string;
+  female: string;
+  unspecified: string;
+  expandList: string;
+  collapseList: string;
   hideAmountsLabel: string;
   hideAmountsDesc: string;
   amountsHiddenNote: string;
@@ -283,6 +290,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "ラベンダー",
       sparkle: "きらめき✨",
     },
+    genderOption: "性別の選択を有効にする",
+    genderHint: "性別（任意・幹事のみ閲覧可）",
+    male: "男性",
+    female: "女性",
+    unspecified: "未選択",
+    expandList: "全員を表示",
+    collapseList: "10人に折りたたむ",
     hideAmountsLabel: "総金額を非表示にする",
     hideAmountsDesc: "オンにすると回収状況の合計金額を隠し、人数のみ表示します。",
     amountsHiddenNote: "金額非表示中（人数のみ表示）",
@@ -501,6 +515,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "라벤더",
       sparkle: "반짝임✨",
     },
+    genderOption: "성별 선택 사용",
+    genderHint: "성별 (선택 사항 · 간사만 확인 가능)",
+    male: "남자",
+    female: "여자",
+    unspecified: "미선택",
+    expandList: "전체 보기",
+    collapseList: "10명만 보기",
     hideAmountsLabel: "총금액 숨기기",
     hideAmountsDesc: "켜면 수금 현황에서 총금액을 숨기고 인원수만 표시합니다.",
     amountsHiddenNote: "총금액 비공개 (인원수만 표시)",
@@ -719,6 +740,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       lavender: "Lavender",
       sparkle: "Sparkle✨",
     },
+    genderOption: "Enable gender selection",
+    genderHint: "Gender (optional, organizer only)",
+    male: "Male",
+    female: "Female",
+    unspecified: "Unspecified",
+    expandList: "Show all",
+    collapseList: "Show first 10",
     hideAmountsLabel: "Hide total amount",
     hideAmountsDesc: "Hide total collected money in progress card and show headcount only.",
     amountsHiddenNote: "Amounts hidden (headcount only)",

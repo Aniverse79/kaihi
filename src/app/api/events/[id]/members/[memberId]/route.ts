@@ -1,3 +1,4 @@
+import { parseGender } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import {
@@ -35,6 +36,7 @@ export async function PATCH(
     const body = await request.json();
     const updates: Parameters<typeof updateMemberByOrganizer>[2] = {};
 
+    if (raw.collect_gender && body.gender !== undefined) updates.gender = parseGender(body.gender);
     if (body.name !== undefined) {
       const name = String(body.name).trim().slice(0, 60);
       if (!name) {

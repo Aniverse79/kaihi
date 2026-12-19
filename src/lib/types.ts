@@ -1,3 +1,8 @@
+export type Gender = "" | "male" | "female";
+export function parseGender(value: unknown): Gender {
+  return value === "male" || value === "female" ? value : "";
+}
+
 export type Locale = "ja" | "ko" | "en";
 
 export type CurrencyCode = "JPY" | "KRW" | "USD";
@@ -43,6 +48,7 @@ export const DEFAULT_SECTION_ORDER: EventSectionKey[] = [
 export interface MemberDTO {
   id: number;
   eventId: string;
+  gender?: Gender;
   name: string;
   amount: number;
   status: PaymentStatus;
@@ -77,6 +83,7 @@ export interface EventDTO {
   theme: EventTheme;
   coverIcon: EventCoverId;
   customCover: string;
+  collectGender: boolean;
   hideAmounts: boolean;
   sectionOrder: EventSectionKey[];
   currency: CurrencyCode;

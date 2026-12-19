@@ -1,3 +1,4 @@
+import { parseGender } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import { addMember, getEventDTO, getRawEventById } from "@/lib/db";
@@ -21,7 +22,7 @@ export async function POST(
     const body = await request.json();
     const list = Array.isArray(body.members)
       ? body.members
-      : [{ name: body.name, amount: body.amount }];
+      : [{ gender: body.gender, name: body.name, amount: body.amount }];
 
     let addedCount = 0;
     for (const item of list) {
@@ -35,7 +36,7 @@ export async function POST(
             : Number(raw.default_amount)
         ) || 0
       );
-      await addMember(id, name, amount);
+      await addMember(id, name, amount, parseGender(raw.collect_gender && item.gender));
       addedCount += 1;
     }
 

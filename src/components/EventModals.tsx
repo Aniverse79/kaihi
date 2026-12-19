@@ -1,5 +1,7 @@
 "use client";
 
+import type { Gender } from "@/lib/types";
+import { GenderSelect } from "./GenderSelect";
 import React, { useEffect, useState } from "react";
 import {
   X,
@@ -418,16 +420,19 @@ export function ReportPaymentModal({
 /* 3. Organizer Edit Member Modal */
 export function EditMemberModal({
   member,
+  collectGender,
   eventId,
   onClose,
   onUpdated,
 }: {
   member: MemberDTO | null;
+  collectGender: boolean;
   eventId: string;
   onClose: () => void;
   onUpdated: (event: EventDTO) => void;
 }) {
   const { t } = useI18n();
+  const [gender, setGender] = useState<Gender>("");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<PaymentStatus>("unpaid");
@@ -438,6 +443,7 @@ export function EditMemberModal({
 
   useEffect(() => {
     if (member) {
+      setGender(member.gender ?? "");
       setName(member.name);
       setAmount(String(member.amount));
       setStatus(member.status);
@@ -459,6 +465,7 @@ export function EditMemberModal({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          gender: collectGender ? gender : undefined,
           name: name.trim(),
           amount: Number(amount) || 0,
           status,
@@ -527,6 +534,7 @@ export function EditMemberModal({
   return (
     <ModalShell open={Boolean(member)} onClose={onClose} title={t.editMemberTitle}>
       <form onSubmit={handleSave} className="space-y-4">
+        {collectGender && <GenderSelect value={gender} onChange={setGender} />}
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2">
             <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -648,18 +656,21 @@ export function EditMemberModal({
 /* 4. Organizer Add Member Modal */
 export function AddMemberModal({
   open,
+  collectGender,
   eventId,
   defaultAmount,
   onClose,
   onUpdated,
 }: {
   open: boolean;
+  collectGender: boolean;
   eventId: string;
   defaultAmount: number;
   onClose: () => void;
   onUpdated: (event: EventDTO) => void;
 }) {
   const { t } = useI18n();
+  const [gender, setGender] = useState<Gender>("");
   const [nameInput, setNameInput] = useState("");
   const [amountInput, setAmountInput] = useState(String(defaultAmount));
   const [loading, setLoading] = useState(false);
@@ -667,6 +678,7 @@ export function AddMemberModal({
 
   useEffect(() => {
     if (open) {
+      setGender("");
       setNameInput("");
       setAmountInput(String(defaultAmount));
       setError(null);
@@ -689,7 +701,7 @@ export function AddMemberModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          members: names.map((name) => ({ name, amount })),
+          members: names.map((name) => ({ name, amount, gender: collectGender ? gender : undefined })),
         }),
       });
       const data = await res.json();
@@ -725,6 +737,7 @@ export function AddMemberModal({
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           />
         </div>
+        {collectGender && <GenderSelect value={gender} onChange={setGender} />}
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -790,6 +803,7 @@ export function EditEventModal({
   const [customCover, setCustomCover] = useState(event.customCover);
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [theme, setTheme] = useState<EventTheme>(event.theme);
+  const [collectGender, setCollectGender] = useState(event.collectGender);
   const [hideAmounts, setHideAmounts] = useState(event.hideAmounts);
   const [currency, setCurrency] = useState<CurrencyCode>(event.currency);
   const [defaultAmount, setDefaultAmount] = useState(String(event.defaultAmount));
@@ -812,6 +826,7 @@ export function EditEventModal({
       setCoverIcon(event.coverIcon);
       setCustomCover(event.customCover);
       setTheme(event.theme);
+      setCollectGender(event.collectGender);
       setHideAmounts(event.hideAmounts);
       setCurrency(event.currency);
       setDefaultAmount(String(event.defaultAmount));
@@ -846,6 +861,7 @@ export function EditEventModal({
           coverIcon,
           customCover,
           theme,
+          collectGender,
           hideAmounts,
           currency,
           defaultAmount: Number(defaultAmount) || 0,
@@ -1095,6 +1111,10 @@ export function EditEventModal({
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-700">
+          {t.genderOption}
+          <input type="checkbox" checked={collectGender} onChange={e => setCollectGender(e.target.checked)} />
+        </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
           <div>
             <div className="text-xs font-bold text-slate-800">
