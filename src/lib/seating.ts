@@ -6,6 +6,7 @@ export interface Person {
   pairId: number | null;
 }
 export interface Plan {
+  layout?: FloorLayout;
   size: number;
   byCount: boolean;
   together: boolean;
@@ -110,6 +111,8 @@ export function validPlan(p: Plan, ids: number[]) {
   if (!p || !Array.isArray(p.tables) || !Array.isArray(p.pairs) ||
       !p.genders || typeof p.genders !== "object" || Array.isArray(p.genders) ||
       [p.balance,p.together,p.byCount].some(v => typeof v !== "boolean")) return false;
+  if (p.layout !== undefined && (!p.layout || !["rows","columns"].includes(p.layout.axis) ||
+      !Number.isSafeInteger(p.layout.count) || p.layout.count<1 || p.layout.count>9999)) return false;
   const dims = dimensions(ids.length, p.pairs.length, p);
   if (!dims || p.tables.length !== dims.count || !validCapacities(p,dims.count)) return false;
   const roster = new Set(ids);
@@ -230,4 +233,29 @@ export function moveSeats(plan: Plan, capacity: number, source: SeatTarget, dest
   next[source.table] = replace(a,moving,receiving);
   next[dest.table] = replace(b,receiving,moving);
   return next[source.table].length <= sourceLimit && next[dest.table].length <= targetLimit ? next : null;
+}
+
+export type FloorLayout = { axis: "rows" | "columns"; count: number };
+
+export function floorGrid(total: number, layout: FloorLayout) {
+  const count = Math.max(1, Math.min(total,layout.count));
+  const rows = layout.axis === "rows" ? count : Math.ceil(total/count);
+  const columns = layout.axis === "columns" ? count : Math.ceil(total/count);
+  const positions: {gridRow:number; gridColumn:number}[] = [];
+  for (let row=0; row<rows; row++) {
+    const width = layout.axis === "columns" ? Math.min(columns,total-positions.length)
+      : Math.floor(total/rows) + (row < total%rows ? 1 : 0);
+    for (let col=0; col<width; col++) positions.push({gridRow:row+1,gridColumn:col+1});
+  }
+  return {rows, columns, positions};
+}
+
+export function movedGuests(previous: number[][] | null, current: number[][]) {
+  const changed = new Set<number>();
+  if (!previous) return changed;
+  const now = new Map(current.flatMap((row,i) => row.map(id => [id,i] as const)));
+  previous.forEach((row,i) => {
+    for (const id of row) if (now.has(id) && now.get(id)!==i) changed.add(id);
+  });
+  return changed;
 }

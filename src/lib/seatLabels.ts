@@ -1,5 +1,10 @@
 import type { Locale } from "./types";
 const labels = {
+  markMoves: ["移動者を強調","이동자 강조","Highlight movers"],
+  rows: ["行数","전체 줄 수","Rows"],
+  columns: ["1行の卓数","한 줄당 테이블","Tables per row"],
+  autoGrid: ["自動","자동","Auto"],
+  customGrid: ["数を入力","직접 입력","Custom count"],
   editCapacity: ["卓番号をクリックして定員を変更","테이블 번호를 클릭하면 정원을 바꿀 수 있습니다.","Click a table number to edit its capacity."],
   capacityTitle: ["定員を変更","정원 변경","Edit capacity"],
   occupied: ["着席中","현재 배정 인원","Currently seated"],

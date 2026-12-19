@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moveSeats, rotateSeats, arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
+import { movedGuests, floorGrid, moveSeats, rotateSeats, arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
 
 function roster(n, pairs) {
   return Array.from({length:n}, (_, i) => ({
@@ -120,4 +120,24 @@ test("custom limits stay attached to table numbers through moves and shuffles", 
     const plan={...p,capacities:[5,3,4]};
     assert.ok(validPlan({...plan,tables:arrange(guests,plan)},ids));
   }
+});
+
+test("15 tables fit the selected row count or tables per row in numerical order", () => {
+  for (const [count,expected] of [[3,[5,5,5]], [4,[4,4,4,3]], [5,[3,3,3,3,3]], [6,[3,3,3,2,2,2]]]) {
+    const grid=floorGrid(15,{axis:"rows",count});
+    assert.equal(grid.rows,count);
+    assert.deepEqual(expected.flatMap((n,i)=>Array.from({length:n},(_,j)=>({gridRow:i+1,gridColumn:j+1}))),grid.positions);
+  }
+  assert.equal(floorGrid(15,{axis:"columns",count:3}).rows,5);
+  const p={...blank,tables:[[1,2,3]]};
+  assert.ok(validPlan({...p,layout:{axis:"rows",count:1}},[1,2,3]));
+  for (const layout of [null,{}, {axis:"rows",count:0},{axis:"rows",count:1.5},{axis:"bogus",count:1}])
+    assert.equal(validPlan({...p,layout},[1,2,3]),false);
+});
+
+test("highlight only people who switched tables, never their stationary neighbors",()=>{
+  const original=[[1,2,3],[4,5,6],[7,8,9]];
+  assert.deepEqual([...movedGuests(original,[[2,3,9],[5,6,1],[8,7,4]])],[1,4,9]);
+  assert.equal(movedGuests(original,original).size,0);
+  assert.equal(movedGuests(null,original).size,0);
 });

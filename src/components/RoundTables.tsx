@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Minimize2, UsersRound } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import { seatLabels } from "@/lib/seatLabels";
-import { groupPeople, type Person } from "@/lib/seating";
+import { LayoutPicker, type LayoutProps } from "./LayoutPicker";
+import { floorGrid, groupPeople, type Person } from "@/lib/seating";
 import styles from "./RoundTables.module.css";
 
 function Avatar({ gender }: Pick<Person,"gender">) {
@@ -22,7 +23,9 @@ function Avatar({ gender }: Pick<Person,"gender">) {
   </svg>;
 }
 
-type Props = {
+type Props = LayoutProps & {
+  marked: Set<number>;
+  marker: React.ReactNode;
   tables: number[][];
   people: Map<number, Person>;
   capacity: number;
@@ -33,7 +36,7 @@ type Props = {
   exit: () => void;
 };
 
-export function RoundTables({tables,people,capacity,capacities,onEdit,title,projecting,exit}: Props) {
+export function RoundTables({marked,marker,layout,setLayout,disabled,tables,people,capacity,capacities,onEdit,title,projecting,exit}: Props) {
   const {locale,t} = useI18n();
   const s = seatLabels(locale);
   const area = useRef<HTMLDivElement>(null);
@@ -53,13 +56,14 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
   const minWidth = dense ? 345 : largest > 8 ? 310 : 254;
   const maxCols = Math.max(1,Math.floor(bounds.w/minWidth));
   const maxRows = projecting ? Math.max(1, Math.floor(bounds.h/(dense ? 300 : minWidth*.78))) : tables.length;
-  const perPage = Math.max(1,maxCols * maxRows);
+  const fixed = layout ? floorGrid(tables.length,layout) : null;
+  const perPage = fixed ? tables.length : Math.max(1,maxCols * maxRows);
   const pages = Math.ceil(tables.length/perPage);
   const page = Math.min(index,pages-1);
   const offset = page*perPage;
   const shown = tables.slice(offset, offset+perPage);
-  let cols = Math.min(maxCols,shown.length);
-  if (projecting) {
+  let cols = fixed?.columns ?? Math.min(maxCols,shown.length);
+  if (projecting && !fixed) {
     let best = 0;
     for (let c=1; c<=Math.min(shown.length,maxCols); c++) {
       const rows = Math.ceil(shown.length/c);
@@ -68,11 +72,12 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
       if (width>best) { best=width; cols=c; }
     }
   }
-  const rows = Math.ceil(shown.length/cols);
+  const rows = fixed?.rows ?? Math.ceil(shown.length/cols);
   const step = (delta:number) => setIndex((page+delta+pages)%pages);
   useEffect(() => {
     if (!projecting) return;
     function key(e:KeyboardEvent) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key==="Escape") exit();
       if (e.key==="ArrowRight") setIndex((page+1)%pages);
       if (e.key==="ArrowLeft") setIndex((page+pages-1)%pages);
@@ -85,6 +90,8 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
     {projecting && <header className={styles.bar}>
       <UsersRound size={24}/><h1>{title}</h1>
       <span>{s.count} {tables.length} · {s.total} {tables.flat().length}</span>
+      <LayoutPicker layout={layout} setLayout={value=>{setIndex(0);setLayout(value);}} total={tables.length} disabled={disabled}/>
+      {marker}
       {pages>1 && <>
         <button aria-label={s.prev} onClick={()=>step(-1)}><ChevronLeft size={18}/></button>
         <b>{page+1} / {pages}</b>
@@ -93,8 +100,11 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
       <button aria-pressed={details} onClick={()=>setDetails(!details)}>{s.details}</button>
       <button onClick={exit}><Minimize2 size={16}/>{s.exitScreen}</button>
     </header>}
-    <div className={styles.area} ref={area}>
-      <div className={styles.grid} style={{gridTemplateColumns:"repeat("+cols+",minmax(0,1fr))",
+    <div className={styles.area} ref={area} style={fixed ? {overflow:"auto", minWidth:0}:undefined}>
+      <div className={styles.grid} style={{
+        minWidth:fixed ? cols*(dense ? 300 : 185) : undefined,
+        minHeight:fixed && projecting ? rows*(dense ? 270 : 145) : undefined,
+        gridTemplateColumns:"repeat("+cols+",minmax(0,1fr))",
         gridTemplateRows: projecting ? "repeat("+rows+",minmax(0,1fr))" : undefined}}>
         {shown.map((row,j)=>{
           const seated = groupPeople(row.map(id=>people.get(id)!),true).flat();
@@ -104,7 +114,7 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
           const number = String(offset+j+1).padStart(2,"0");
           const summary = t.male+" "+male+" · "+t.female+" "+female+" · "+t.unspecified+" "+(row.length-male-female);
           const compact = row.length>10 || (projecting && bounds.w<300);
-          return <article data-seat-table={offset+j} className={styles.cell} key={number} aria-label={"Table "+number}>
+          return <article style={fixed?.positions[j]} data-seat-table={offset+j} className={styles.cell} key={number} aria-label={"Table "+number}>
             <div className={compact ? styles.dense : styles.orbit}>
               <button type="button" data-seat-grip="" className={styles.disc} disabled={!onEdit}
                 onClick={() => onEdit?.(offset+j)} aria-label={"Table "+number+" · "+s.capacityTitle}
@@ -118,7 +128,7 @@ export function RoundTables({tables,people,capacity,capacities,onEdit,title,proj
                 const x=Math.sin(theta), y=-Math.cos(theta);
                 const side = Math.abs(x)<.3 ? (y<0?"top":"bottom") : x<0?"left":"right";
                 const gender = details ? person.gender : "unknown";
-                return <div key={person.id} data-seat-person={person.id} className={styles.guest} data-side={side} data-gender={gender}
+                return <div key={person.id} data-seat-person={person.id} data-moved={marked.has(person.id) || undefined} className={styles.guest} data-side={side} data-gender={gender}
                   style={compact?undefined:{left:(50+21*x).toFixed(4)+"%", top:(50+27*y).toFixed(4)+"%"}}>
                   <Avatar gender={gender}/>
                   <span title={person.name}>{person.name}{details && person.pairId && <b> ♥</b>}</span>

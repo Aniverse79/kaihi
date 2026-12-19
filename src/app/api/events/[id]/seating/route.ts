@@ -13,7 +13,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return new Response(null, { status: 409 });
   }
   const { size, byCount, together, balance, tables, pairs, genders } = plan;
-  await saveSeating(id, JSON.stringify({ capacities: plan.capacities, size, byCount, together, balance, tables, pairs,
+  await saveSeating(id, JSON.stringify({ layout: plan.layout && {axis:plan.layout.axis, count:plan.layout.count}, capacities: plan.capacities, size, byCount, together, balance, tables, pairs,
     genders: event.collectGender ? {} : genders }));
   return new Response(null, { status: 204 });
 }

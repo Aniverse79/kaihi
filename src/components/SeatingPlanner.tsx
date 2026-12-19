@@ -2,12 +2,13 @@
 
 import { CapacityDialog } from "./CapacityDialog";
 import { SeatDrag } from "./SeatDrag";
+import { LayoutPicker } from "./LayoutPicker";
 import { RoundTables } from "./RoundTables";
 import Link from "next/link";
 import { RotationPanel } from "./RotationPanel";
 import { useState, useEffect } from "react";
 import { ArrowLeft, Maximize2, Download, LayoutGrid, List, Save, Shuffle, Users, Heart, Check } from "lucide-react";
-import { arrange, dimensions, groupPeople, type Person, type Plan, type SeatGender } from "@/lib/seating";
+import { movedGuests, arrange, dimensions, groupPeople, type Person, type Plan, type SeatGender } from "@/lib/seating";
 import { seatLabels } from "@/lib/seatLabels";
 import { useI18n } from "./I18nProvider";
 import { GenderSelect, genderTone } from "./GenderSelect";
@@ -34,6 +35,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     genders: Object.fromEntries(Object.entries(initial.genders).filter(([i]) => ids.has(+i))),
     tables: initial.tables.map(row => row.filter(i => ids.has(i)))
   }));
+  const [highlight,setHighlight] = useState(true);
   const [previous, setPrevious] = useState<number[][] | null>(null);
   useEffect(() => {
     const leave = () => window.location.replace("/e/" + id);
@@ -87,6 +89,15 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
   }));
   const byId = new Map(people.map(p => [p.id, p]));
   const seat = new Map(tables.flatMap((row,i) => row.map(key => [key,i] as const)));
+  const movers = movedGuests(previous,tables);
+  const marked = highlight ? movers : new Set<number>();
+  const marker = movers.size > 0 ? (
+    <button type="button" aria-pressed={highlight} onClick={()=>setHighlight(!highlight)}
+      className="inline-flex items-center gap-2 rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-900 aria-pressed:bg-amber-100">
+      <i aria-hidden className="size-3 rounded-full border-2 border-orange-500 bg-white shadow-[0_0_6px_#fb923c]"/>
+      {s.markMoves} · {movers.size}
+    </button>
+  ) : null;
   const dims = dimensions(people.length, pairs.length, plan);
   const cap = dims?.capacity ?? 0;
   const limit = (i:number) => plan.capacities?.[i] ?? cap;
@@ -97,6 +108,11 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
   const w = people.filter(p => p.gender === "female").length;
   const sorted = people.filter(p => admin || seat.has(p.id)).sort((a,b) => a.name.localeCompare(b.name, locale, {numeric:true}));
   const matches = (p: Person, text: string) => p.name.normalize("NFKC").toLowerCase().includes(text.normalize("NFKC").trim().toLowerCase());
+
+  function setLayout(layout?: Plan["layout"]) {
+    setPlan(prev => ({...prev,layout}));
+    setDirty(true);
+  }
 
   function change(patch: Partial<Plan>, reset = true) {
     setPrevious(null);
@@ -156,6 +172,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
 
   function applyMove(next: number[][]) {
     change({tables:next},false);
+    setHighlight(true);
     setPrevious(tables);
   }
 
@@ -188,7 +205,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
           change({capacities:capacities.every(n=>n===cap) ? undefined : capacities},false);
           setEditingTable(null);
         }}/>}
-      {projecting && <RoundTables tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting exit={exit}/>}
+      {projecting && <RoundTables marked={marked} marker={marker} layout={plan.layout} setLayout={setLayout} disabled={busy} tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting exit={exit}/>}
       <div inert={projecting} className="space-y-5">
       <header className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -284,13 +301,17 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             </div>
           </fieldset>}
           <section className={panel}>
-            <h2 className="mb-3 font-extrabold">{s.layout}</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-extrabold">{s.layout}</h2>
+              {!!tables.length && !list && <LayoutPicker total={tables.length} disabled={busy} layout={plan.layout} setLayout={setLayout}/>}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:w-72">
               <button className={tab} aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid size={15}/>{s.floor}</button>
               <button className={tab} aria-pressed={list} onClick={() => {setList(true);select([]);}}><List size={16}/>{s.list}</button>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+              {marker}
               <span>{s.count} {tables.length}</span>
               <span>{seat.size} / {people.length}</span>
               {!list && <label className="flex items-center gap-2">{s.manual}<input type="checkbox" className={toggle} checked={manual} onChange={e=>{setManual(e.target.checked);select([]);}}/></label>}
@@ -305,7 +326,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
               {!sorted.some(p => matches(p,query)) && <p className="text-sm text-slate-500">{s.noResults}</p>}
               <ul className="divide-y divide-slate-100">
                 {sorted.filter(p => matches(p,query)).map(p => <li key={p.id} className="flex items-center justify-between gap-2 py-3 text-sm">
-                  <span className="break-all font-semibold">{p.name}</span>
+                  <span className={"break-all font-semibold "+(marked.has(p.id) ? "rounded-lg bg-amber-100 px-2 py-1 ring-2 ring-orange-400":"")}>{p.name}</span>
                   <b className="shrink-0 rounded-lg bg-indigo-50 px-3 py-1.5 text-indigo-700">{seat.has(p.id)?s.table+" "+(seat.get(p.id)!+1):s.missing}</b>
                 </li>)}
               </ul>
@@ -313,7 +334,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
               <SeatDrag plan={plan} people={byId} capacity={cap} disabled={busy || stale || projecting}
                 apply={applyMove} undo={previous ? () => change({tables:previous},false) : null}>
               {!manual && <div className="hidden md:block">
-                <RoundTables tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting={false} onEdit={busy || stale ? undefined : setEditingTable} exit={exit}/>
+                <RoundTables marked={marked} marker={marker} layout={plan.layout} setLayout={setLayout} disabled={busy} tables={tables} people={byId} capacity={cap} capacities={plan.capacities} title={title} projecting={false} onEdit={busy || stale ? undefined : setEditingTable} exit={exit}/>
               </div>}
               <div className={manual ? "" : "md:hidden"}>
               {admin && <div className="my-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
@@ -347,7 +368,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                             const tone = genderTone(p.gender==="unknown"?"":p.gender);
                             return <button data-seat-person={p.id} key={p.id} disabled={!admin || busy || stale || (target && !swap)}
                               aria-pressed={active} onClick={() => swap ? transfer(i,unit) : select(active?[]:unit)}
-                              className={tone+" max-w-full break-all rounded-lg px-2.5 py-2 text-xs font-bold aria-pressed:ring-2 aria-pressed:ring-indigo-600 enabled:hover:brightness-95"}>
+                              className={tone+(marked.has(p.id) ? " ring-2 ring-orange-500 shadow-md shadow-amber-200":"")+" max-w-full break-all rounded-lg px-2.5 py-2 text-xs font-bold aria-pressed:ring-2 aria-pressed:ring-indigo-600 enabled:hover:brightness-95"}>
                               {p.pairId && (!j || group.length===1) ? <span className="text-rose-600">♥{!plan.together ? pairs.findIndex(pair => pair.includes(p.id))+1 : ""} </span>:null}
                               {p.name}{swap && " · "+s.swap}
                             </button>;

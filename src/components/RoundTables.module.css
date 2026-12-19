@@ -51,3 +51,32 @@
 
 :global(body):has(.screen) > div > :global(header),
 :global(body):has(.screen) > div > :global(footer) { visibility:hidden; }
+
+.picker button, .bar .picker button {
+  color:#334155; background:transparent; padding:6px 8px; border-radius:7px; min-width:28px; cursor:pointer;
+}
+.picker button[aria-pressed=true], .bar .picker button[aria-pressed=true] {
+  color:white; background:#4f46e5;
+}
+.picker button:disabled { opacity:.4; cursor:default; }
+
+.guest[data-moved] .avatar {
+  border-radius:50%;
+  outline:clamp(2px, .85cqw, 5px) solid #f97316;
+  outline-offset:1px;
+  box-shadow:0 0 0 1.5cqw #ffedb9, 0 0 3cqw 1cqw #ffb936ab;
+}
+.guest[data-moved] span {
+  border-radius:5px;
+  color:#893505;
+  background:#ffedb0;
+  box-shadow:0 0 0 2px #ffedb0;
+}
+.bar button[aria-pressed] { color:white; }
+.bar button[aria-pressed=true]:has(i) { background:#ffecb0; color:#78350f; }
+@media (prefers-reduced-motion:no-preference) {
+  .guest[data-moved] .avatar { animation:arrival 1.5s ease-in-out 3; }
+}
+@keyframes arrival {
+  50% { box-shadow:0 0 0 1.8cqw #ffde87, 0 0 4cqw 1.7cqw #ffad22a8; }
+}
