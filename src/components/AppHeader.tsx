@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Coins } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { seatLabels } from "@/lib/seatLabels";
+import { Download, Coins, UsersRound } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import type { Locale } from "@/lib/types";
 
@@ -19,6 +21,7 @@ const LOCALES: Array<{ code: Locale; label: string }> = [
 
 export function AppHeader() {
   const { locale, setLocale, t } = useI18n();
+  const seating = usePathname()?.endsWith("/seating");
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosTip, setShowIosTip] = useState(false);
@@ -65,21 +68,21 @@ export function AppHeader() {
     /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+    <header className={"sticky top-0 z-30 border-b backdrop-blur-md " + (seating ? "border-slate-800 bg-[#19263a]" : "border-slate-200/80 bg-white/85")}>
+      <div className={"mx-auto flex items-center justify-between px-4 "+(seating ? "h-16 max-w-[1800px]" : "h-14 max-w-3xl")}>
         <Link
           href="/"
           className="flex items-center gap-2.5 text-slate-900 transition-opacity hover:opacity-80"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/25">
-            <Coins className="h-4 w-4" />
+            {seating ? <UsersRound size={20}/> : <Coins className="h-4 w-4" />}
           </span>
           <div className="flex flex-col leading-none">
             <span className="text-base font-bold tracking-tight">
-              {t.appName}
+              {seating ? <span className="text-white">Kaihi <span className="hidden sm:inline">{seatLabels(locale).planner}</span></span> : t.appName}
             </span>
             <span className="hidden text-[10px] font-medium text-slate-500 sm:block">
-              {t.appTagline}
+              {seating ? <span className="text-slate-300">Kaihi Seating Planner</span> : t.appTagline}
             </span>
           </div>
         </Link>

@@ -1,5 +1,14 @@
 import type { Locale } from "./types";
 const labels = {
+  project: ["全画面表示","전체 화면","Present"],
+  exitScreen: ["終了","종료","Exit"],
+  details: ["性別・ペア","성별·커플 표시","Gender & pairs"],
+  next: ["次へ","다음","Next"],
+  prev: ["前へ","이전","Previous"],
+  manual: ["手動移動","수동 이동","Move seats"],
+  layout: ["座席レイアウト","좌석 배치도","Seating layout"],
+  planner: ["座席配置システム","좌석 배치 시스템","Seating Planner"],
+  settings: ["配置設定","배치 옵션 설정","Seating options"],
   ops: ["幹事・運営","진행·운영","Operations"],
   games: ["ゲーム・余興","게임·레크리에이션","Games & entertainment"],
   seating: ["席替え・座席配置","랜덤 좌석 배치","Seating Planner"],

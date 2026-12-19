@@ -1,15 +1,16 @@
 "use client";
 
+import { RoundTables } from "./RoundTables";
 import Link from "next/link";
 import { RotationPanel } from "./RotationPanel";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Download, LayoutGrid, List, Save, Shuffle, Users, Heart, Check } from "lucide-react";
+import { ArrowLeft, Maximize2, Download, LayoutGrid, List, Save, Shuffle, Users, Heart, Check } from "lucide-react";
 import { arrange, dimensions, groupPeople, type Person, type Plan, type SeatGender } from "@/lib/seating";
 import { seatLabels } from "@/lib/seatLabels";
 import { useI18n } from "./I18nProvider";
 import { GenderSelect, genderTone } from "./GenderSelect";
 
-const panel = "rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5";
+const panel = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
 const button = "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold transition hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-40";
 const input = "min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-indigo-500";
@@ -52,6 +53,21 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     };
   }, [id]);
   const [members, setMembers] = useState(roster);
+  const [manual,setManual] = useState(false);
+  const [projecting,setProjecting] = useState(false);
+  useEffect(() => {
+    const onExit = () => { if (!document.fullscreenElement) setProjecting(false); };
+    document.addEventListener("fullscreenchange",onExit);
+    return () => document.removeEventListener("fullscreenchange",onExit);
+  }, []);
+  function present() {
+    setProjecting(true);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  function exit() {
+    setProjecting(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
   const [list, setList] = useState(!admin);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
@@ -143,31 +159,34 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     setRegenerated(true);
     change({tables: next});
     setList(false);
+    setManual(false);
     setEditing(false);
     setQuery("");
     if (window.innerWidth < 1024) document.getElementById("results")?.scrollIntoView();
   }
 
   return (
-    <div className="seating-planner space-y-5">
-      <Link href={`/e/${id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
-        <ArrowLeft size={16}/>{s.back}
-      </Link>
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-bold text-indigo-600">{title}</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{s.seating}</h1>
+    <div className="seating-planner">
+      {projecting && <RoundTables tables={tables} people={byId} capacity={cap} title={title} projecting exit={exit}/>}
+      <div inert={projecting} className="space-y-5">
+      <header className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Link href={`/e/${id}`} aria-label={s.back} className="rounded-lg border border-slate-200 p-2 text-slate-600"><ArrowLeft size={16}/></Link>
+          <h1 className="max-w-full truncate text-base font-extrabold">{title}</h1>
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">● Kaihi · {s.sync} ({people.length})</span>
         </div>
         {admin && <div className="flex flex-wrap items-center gap-2">
           {tables.length > 0 && <span className="text-xs text-slate-500">{dirty ? s.draft : s.saved}</span>}
           <button className={button} disabled={!tables.length || stale} onClick={exportCsv}><Download size={15}/> CSV</button>
           <button className={primary} disabled={!tables.length || busy || stale || !dirty} onClick={save}><Save size={16}/>{s.save}</button>
+          <button className={primary} disabled={!tables.length || stale} onClick={present}><Maximize2 size={16}/>{s.project}</button>
         </div>}
       </header>
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-      <div className={admin ? "grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]" : ""}>
-        {admin && <fieldset disabled={busy} className={panel + " min-w-0 space-y-5"}>
-          <h2 className="flex items-center gap-2 text-sm font-bold"><Users size={17}/> Kaihi · {s.sync}
+      <div className={admin ? "grid items-start gap-5 lg:grid-cols-[298px_minmax(0,1fr)]" : ""}>
+        {admin && <fieldset disabled={busy} className={"min-w-0 space-y-4"}>
+          <div className={panel+" space-y-3"}>
+          <h2 className="flex items-center gap-2 text-sm font-bold"><Users size={17}/> 1. Kaihi · {s.sync}
             <Check className="ml-auto text-teal-600" size={17}/></h2>
           <div className="grid grid-cols-2 gap-2">
             {[[s.total, people.length],[s.pairs,pairs.length],[t.male,m],[t.female,w]].map(([label,num],i) =>
@@ -179,6 +198,9 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             setEditing(!editing);
             if (!editing && window.innerWidth < 1024) requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView());
           }}><Heart size={14}/>{s.manage} · {t.unspecified} {people.length-m-w}</button>
+          </div>
+          <div className={panel+" space-y-4"}>
+          <h2 className="text-sm font-bold">2. {s.settings}</h2>
           <div className="space-y-2 border-t border-slate-100 pt-4">
             <div className="flex rounded-xl bg-slate-100 p-1">
               {[s.per,s.count].map((label,i) => <button key={label} className={tab} aria-pressed={!!i===plan.byCount}
@@ -192,6 +214,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             {s[key]}<input className={toggle} type="checkbox" checked={plan[key]} onChange={() => change({[key]:!plan[key]})}/>
           </label>)}
           <button className={primary+" w-full py-3.5"} disabled={!dims} onClick={run}><Shuffle size={16}/>{s.run}</button>
+          </div>
           {tables.length > 0 && !stale && <RotationPanel plan={plan}
             names={new Map(people.map(p => [p.id,p.name]))}
             apply={next => {
@@ -201,8 +224,8 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
               setEditing(false);
             }}
             undo={previous ? () => change({tables:previous},false) : null} />}
-          <div className="space-y-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
-            <div className="flex justify-between">{s.ratio}<b>{m} : {w}</b></div>
+          <div className={panel+" space-y-3 text-xs text-slate-600"}>
+            <div className="flex justify-between"><span className="flex items-center gap-2"><i className="grid size-7 place-items-center rounded-full after:size-4 after:rounded-full after:bg-white" style={{background:m+w ? "conic-gradient(#5284d7 "+100*m/(m+w)+"%,#ef8199 0)" : "#cbd5e1"}}/>{s.ratio}</span><b className="self-center">{m} : {w}</b></div>
             <div className="flex justify-between">{s.paired}<b>{done}/{pairs.length} · {pairs.length ? Math.round(100*done/pairs.length)+"%" : "—"}</b></div>
           </div>
           <p className="text-xs text-slate-500">{s.privacy}</p>
@@ -241,9 +264,17 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             </div>
           </fieldset>}
           <section className={panel}>
-            <div className="flex rounded-xl bg-slate-100 p-1 sm:max-w-sm">
+            <h2 className="mb-3 font-extrabold">{s.layout}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:w-72">
               <button className={tab} aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid size={15}/>{s.floor}</button>
               <button className={tab} aria-pressed={list} onClick={() => {setList(true);select([]);}}><List size={16}/>{s.list}</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+              <span>{s.count} {tables.length}</span>
+              <span>{seat.size} / {people.length}</span>
+              {!list && <label className="flex items-center gap-2">{s.manual}<input type="checkbox" className={toggle} checked={manual} onChange={e=>{setManual(e.target.checked);select([]);}}/></label>}
+            </div>
             </div>
             {stale && admin && <p className="mt-3 text-sm text-amber-800">{s.stale}</p>}
             {!tables.length ? <div className="flex min-h-56 flex-col items-center justify-center gap-4 text-center text-sm text-slate-500">
@@ -259,6 +290,10 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                 </li>)}
               </ul>
             </> : <>
+              {!manual && <div className="hidden md:block">
+                <RoundTables tables={tables} people={byId} capacity={cap} title={title} projecting={false} exit={exit}/>
+              </div>}
+              <div className={manual ? "" : "md:hidden"}>
               {admin && <div className="my-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                 {s.hint}
                 {!!selected.length && <button className={button} onClick={() => select([])}>{selected.map(i => byId.get(i)?.name).join(" ♥ ")} · {s.cancel}</button>}
@@ -298,9 +333,11 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
                   </article>;
                 })}
               </div>
+              </div>
             </>}
           </section>
         </div>
+      </div>
       </div>
     </div>
   );
