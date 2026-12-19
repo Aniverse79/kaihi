@@ -14,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   Shuffle,
+  Settings,
   Sparkles,
   Trophy,
   Users,
@@ -40,6 +41,12 @@ import {
   type ObstaclePlugin,
 } from "@/lib/rouletteMaps";
 import type { EventDTO } from "@/lib/types";
+import {
+  createSkillState,
+  drawSkills,
+  updateSkills,
+  type SkillState,
+} from "@/lib/pinballSkills";
 
 const MARBLE_PALETTE = [
   "#ef4444", // red
@@ -127,6 +134,57 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   );
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
   const [guestName, setGuestName] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+  // Pinball ability mode (false = Simple, true = 能力あり). Persisted in localStorage.
+  const [skillMode, setSkillModeState] = useState(false);
+  const skillModeRef = useRef(false);
+  const skillStateRef = useRef<SkillState>(createSkillState());
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("kaihi-roulette-skillmode") === "1") {
+        skillModeRef.current = true;
+        setSkillModeState(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+  const setSkillMode = (on: boolean) => {
+    skillModeRef.current = on;
+    setSkillModeState(on);
+    skillStateRef.current = createSkillState();
+    try {
+      window.localStorage.setItem("kaihi-roulette-skillmode", on ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  };
+  const [genders, setGenders] = useState<Record<string, "m" | "f">>({});
+  const [genderFilter, setGenderFilter] = useState<"all" | "m" | "f">("all");
+  const genderStorageKey = `kaihi-gender-${event.id}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(genderStorageKey);
+      if (raw) setGenders(JSON.parse(raw));
+    } catch {
+      // ignore
+    }
+  }, [genderStorageKey]);
+  const setGender = (key: string, g: "m" | "f") => {
+    setGenders((prev) => {
+      const next = { ...prev };
+      if (next[key] === g) delete next[key];
+      else next[key] = g;
+      try {
+        window.localStorage.setItem(genderStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+  const [excludeWinners, setExcludeWinners] = useState(true);
+  const [wonKeys, setWonKeys] = useState<string[]>([]);
 
   // Game configuration
   const [mapId, setMapId] = useState<RouletteMapId>("pinball");
@@ -225,6 +283,8 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   const activeMarbleSpecs = useMemo(() => {
     const specs: Array<{ id: string; name: string; color: string }> = [];
     for (const entry of visibleRoster) {
+      if (excludeWinners && wonKeys.includes(entry.key)) continue;
+      if (genderFilter !== "all" && genders[entry.key] !== genderFilter) continue;
       if (!entry.selected || entry.count <= 0) continue;
       for (let i = 0; i < entry.count; i++) {
         specs.push({
@@ -235,7 +295,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       }
     }
     return specs;
-  }, [visibleRoster]);
+  }, [visibleRoster, excludeWinners, wonKeys, genderFilter, genders]);
 
   const totalMarbles = activeMarbleSpecs.length;
 
@@ -412,6 +472,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       engineRef.current = engine;
       courseRef.current = course;
       marblesRef.current = spawned;
+      skillStateRef.current = createSkillState();
       cameraRef.current = { x: WORLD_WIDTH / 2, y: 340, zoom: 1 };
 
       setLeaderboard(
@@ -823,6 +884,19 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         }
 
         // Step physics
+        if (
+          skillModeRef.current &&
+          curPhase === "racing" &&
+          !winnerTriggeredRef.current
+        ) {
+          updateSkills(
+            skillStateRef.current,
+            marbles,
+            (1000 / 60) * timeScale,
+            course.finishY,
+            MARBLE_RADIUS
+          );
+        }
         Matter.Engine.update(engine, (1000 / 60) * timeScale);
 
         // Update trails, anti-stuck nudges, and finish line checks
@@ -877,6 +951,8 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                   finished: true,
                 };
                 setWinner(winItem);
+                const wonKey = m.id.replace(/_\d+$/, "");
+                setWonKeys((prev) => (prev.includes(wonKey) ? prev : [...prev, wonKey]));
                 window.setTimeout(() => {
                   setShowWinnerModal(true);
                 }, 900);
@@ -1035,6 +1111,11 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         drawBody(s.body, nowMs);
       }
 
+      const showSkillFx = skillModeRef.current && curPhase === "racing";
+      if (showSkillFx) {
+        drawSkills(skillStateRef.current, ctx, marbles, "under", MARBLE_RADIUS);
+      }
+
       // Pass 1: Draw all marble bodies
       for (const m of marbles) {
         const isFocus = focusMarble?.id === m.id && curPhase === "racing";
@@ -1048,6 +1129,10 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       }
       if (focusMarble && curPhase === "racing") {
         drawMarbleLabel(focusMarble, true);
+      }
+
+      if (showSkillFx) {
+        drawSkills(skillStateRef.current, ctx, marbles, "over", MARBLE_RADIUS);
       }
 
       // Draw & step confetti particles
@@ -1281,6 +1366,420 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       ? rt.winnerSubtitleLast
       : rt.winnerSubtitleCustom(effectiveTargetRank);
 
+  const skillToggle = (compact: boolean) => (
+    <div className={compact ? "" : "space-y-2"}>
+      <div
+        className={`inline-flex rounded-2xl p-1 ${
+          compact ? "bg-slate-900/85 ring-1 ring-white/20 backdrop-blur-sm" : "bg-slate-100"
+        }`}
+        role="group"
+        aria-label={rt.skillModeLabel}
+      >
+        {([false, true] as const).map((on) => (
+          <button
+            key={String(on)}
+            type="button"
+            disabled={isRunning}
+            onClick={() => setSkillMode(on)}
+            className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold transition disabled:opacity-50 sm:text-sm ${
+              skillMode === on
+                ? on
+                  ? "bg-fuchsia-600 text-white shadow-xs"
+                  : "bg-white text-slate-900 shadow-xs"
+                : compact
+                ? "text-slate-300 hover:text-white"
+                : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            {on && <Zap className="h-3.5 w-3.5 fill-current" />}
+            {on ? rt.skillOn : rt.skillOff}
+          </button>
+        ))}
+      </div>
+      {!compact && (
+        <p className="text-[11px] leading-relaxed text-slate-500">
+          {isRunning ? rt.skillLockedHint : skillMode ? rt.skillDescOn : rt.skillDescOff}
+        </p>
+      )}
+    </div>
+  );
+
+  const setupPanel = (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Left: Course & Win Rule */}
+        <section className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5">
+          {/* Course Selection */}
+          <div>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              {rt.courseLabel}
+            </h2>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+              {(["pinball", "lucky", "superbounce", "spiral"] as RouletteMapId[]).map((id) => {
+                const active = mapId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={isRunning}
+                    onClick={() => setMapId(id)}
+                    className={`w-full rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
+                      active
+                        ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/15"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-slate-900">
+                        {rt.maps[id].name}
+                      </span>
+                      {active && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
+                          <Check className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {rt.maps[id].desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <hr className="border-slate-100" />
+
+          <div>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              {rt.skillModeLabel}
+            </h2>
+            {skillToggle(false)}
+          </div>
+
+          <hr className="border-slate-100" />
+
+          {/* Winning Rule */}
+          <div>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              {rt.winRuleLabel}
+            </h2>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: "first", label: rt.winFirst },
+                  { id: "last", label: rt.winLast },
+                  { id: "custom", label: rt.winCustom },
+                ] as Array<{ id: WinMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={isRunning}
+                  onClick={() => setWinMode(opt.id)}
+                  className={`rounded-xl border px-2 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                    winMode === opt.id
+                      ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {winMode === "custom" && (
+              <div className="mt-2.5 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2">
+                <span className="text-xs font-semibold text-indigo-900">
+                  {rt.winCustom}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isRunning || customRank <= 1}
+                    onClick={() => setCustomRank((r) => Math.max(1, r - 1))}
+                    className="h-7 w-7 rounded-lg bg-white text-sm font-bold text-slate-700 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    -
+                  </button>
+                  <span className="min-w-[3rem] text-center text-sm font-extrabold text-indigo-700 tabular-nums">
+                    {effectiveTargetRank}
+                    {rt.winRankSuffix}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isRunning || customRank >= Math.max(1, totalMarbles)}
+                    onClick={() =>
+                      setCustomRank((r) => Math.min(Math.max(1, totalMarbles), r + 1))
+                    }
+                    className="h-7 w-7 rounded-lg bg-white text-sm font-bold text-slate-700 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Right: Participant Selector from Kaihi */}
+        <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Users className="h-4 w-4 text-indigo-600" />
+              {rt.participantsTitle}
+            </h2>
+            <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-extrabold text-indigo-700 tabular-nums">
+              {totalMarbles} {rt.selectedMarblesUnit}
+            </span>
+          </div>
+
+          {all ? (
+            <div className="mt-4">
+              <strong className="text-xs text-indigo-600">FREE FOR ALL</strong>
+              <div className="mt-3 flex max-h-80 flex-wrap gap-2 overflow-auto">
+                {roster.map(r => <span key={r.key} className="rounded-full bg-slate-100 px-3 py-1 text-xs">{r.name}</span>)}
+              </div>
+            </div>
+          ) : <>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: rt.filterAll },
+                { id: "confirmed", label: rt.filterConfirmed },
+                { id: "paid", label: rt.filterPaid },
+                { id: "unpaid", label: rt.filterUnpaid },
+              ] as Array<{ id: MemberFilter; label: string }>
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                disabled={isRunning}
+                onClick={() => setMemberFilter(f.id)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                  memberFilter === f.id
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Selection Utilities */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isRunning}
+              onClick={() => selectAllVisible(true)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {rt.selectAll}
+            </button>
+            <button
+              type="button"
+              disabled={isRunning}
+              onClick={() => selectAllVisible(false)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {rt.clearAll}
+            </button>
+            <button
+              type="button"
+              disabled={isRunning}
+              onClick={shuffleRoster}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Shuffle className="h-3 w-3" />
+              {rt.shuffle}
+            </button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-2">
+            <span className="mr-1 text-xs font-bold text-sky-900">{rt.genderLabel}</span>
+            {(
+              [
+                { id: "all", label: rt.genderAll },
+                { id: "m", label: `♂ ${rt.genderMale}` },
+                { id: "f", label: `♀ ${rt.genderFemale}` },
+              ] as Array<{ id: "all" | "m" | "f"; label: string }>
+            ).map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                disabled={isRunning}
+                onClick={() => setGenderFilter(g.id)}
+                className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition disabled:opacity-50 ${
+                  genderFilter === g.id
+                    ? g.id === "m"
+                      ? "bg-sky-500 text-white"
+                      : g.id === "f"
+                      ? "bg-pink-500 text-white"
+                      : "bg-slate-900 text-white"
+                    : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+            <span className="w-full text-[11px] text-sky-800/80">{rt.genderHint}</span>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-amber-900">
+              <input
+                type="checkbox"
+                checked={excludeWinners}
+                disabled={isRunning}
+                onChange={(e) => setExcludeWinners(e.target.checked)}
+                className="h-4 w-4 accent-amber-500"
+              />
+              {rt.noRepeatWinners}
+              {wonKeys.length > 0 && (
+                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] tabular-nums">
+                  {wonKeys.length}
+                </span>
+              )}
+            </label>
+            {wonKeys.length > 0 && (
+              <button
+                type="button"
+                disabled={isRunning}
+                onClick={() => setWonKeys([])}
+                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+              >
+                {rt.resetWinners}
+              </button>
+            )}
+          </div>
+
+          {/* Participant Chips with ×N weight stepper */}
+          <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
+            {visibleRoster.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
+                {rt.noMembersInFilter}
+              </div>
+            ) : (
+              visibleRoster.map((entry) => (
+                <div
+                  key={entry.key}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
+                    excludeWinners && wonKeys.includes(entry.key)
+                      ? "border-[#b5e48c] bg-[#edfbe0] opacity-70"
+                      : entry.selected
+                      ? "border-indigo-200 bg-indigo-50/40"
+                      : "border-slate-200/80 bg-slate-50/50 opacity-60"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={isRunning}
+                    onClick={() => toggleEntry(entry.key)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white shadow-xs"
+                      style={{
+                        backgroundColor: entry.selected ? entry.color : "#cbd5e1",
+                      }}
+                    >
+                      {entry.selected && <Check className="h-3 w-3" />}
+                    </span>
+                    <span className="truncate text-sm font-bold text-slate-900">
+                      {entry.name}
+                    </span>
+                    {wonKeys.includes(entry.key) && (
+                      <span className="shrink-0 rounded-full bg-[#d2f4b5] px-2 py-0.5 text-[10px] font-extrabold text-[#1e5c15]">
+                        🏆 {rt.wonBadge}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    {(["m", "f"] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => setGender(entry.key, g)}
+                        className={`h-6 w-6 rounded-md text-xs font-black transition disabled:opacity-40 ${
+                          genders[entry.key] === g
+                            ? g === "m"
+                              ? "bg-sky-500 text-white"
+                              : "bg-pink-500 text-white"
+                            : "bg-slate-100 text-slate-400 hover:bg-slate-200"
+                        }`}
+                      >
+                        {g === "m" ? "♂" : "♀"}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={isRunning || !entry.selected || entry.count <= 1}
+                      onClick={() => adjustEntryCount(entry.key, -1)}
+                      className="h-6 w-6 rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                    >
+                      -
+                    </button>
+                    <span className="w-7 text-center text-xs font-extrabold text-slate-700 tabular-nums">
+                      ×{entry.count}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isRunning || entry.count >= 5}
+                      onClick={() => adjustEntryCount(entry.key, 1)}
+                      className="h-6 w-6 rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                    >
+                      +
+                    </button>
+                    {entry.status === "guest" && (
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => removeGuest(entry.key)}
+                        className="ml-1 rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        aria-label="Remove guest"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Add Temporary Guest Marble */}
+          <form onSubmit={addGuest} className="mt-3 flex gap-2">
+            <input
+              type="text"
+              disabled={isRunning}
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder={rt.addGuestPlaceholder}
+              maxLength={40}
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              disabled={isRunning || !guestName.trim()}
+              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {rt.addGuestButton}
+            </button>
+          </form>
+          </>}
+
+          {totalMarbles < 2 && (
+            <p className="mt-2.5 text-xs font-medium text-amber-700">
+              {rt.minMarblesHint}
+            </p>
+          )}
+        </section>
+      </div>
+  );
+
   return (
     <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-[1440px] -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
       {/* Top Bar */}
@@ -1454,6 +1953,18 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
 
         {/* Bottom Floating Action Bar inside Arena */}
         <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+          {!isRunning && (
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900/85 px-4 py-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-slate-800 sm:text-sm"
+            >
+              <Settings className="h-4 w-4" />
+              <span>{rt.settingsButton}</span>
+            </button>
+          )}
+          {phase === "idle" && skillToggle(true)}
+
           {phase === "idle" && (
             <button
               type="button"
@@ -1521,6 +2032,29 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
           </button>
         </div>
 
+        {/* In-game settings drawer (works in Fullscreen too) */}
+        {showSettings && (
+          <div className="absolute inset-0 z-40 overflow-y-auto bg-slate-950/80 p-3 backdrop-blur-sm sm:p-5">
+            <div className="mx-auto max-w-5xl space-y-3 rounded-3xl bg-slate-50 p-3 sm:p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                  <Settings className="h-4 w-4 text-indigo-600" />
+                  {rt.settingsTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(false)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-indigo-500"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {rt.closeSettings}
+                </button>
+              </div>
+              {setupPanel}
+            </div>
+          </div>
+        )}
+
         {/* Winner Celebration Modal inside Arena (works in Fullscreen too!) */}
         {showWinnerModal && winner && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
@@ -1582,7 +2116,10 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
               <div className="mt-5 flex gap-2">
                 <button
                   type="button"
-                  onClick={resetRace}
+                  onClick={() => {
+                    resetRace();
+                    setShowSettings(true);
+                  }}
                   className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
                   {rt.changeSettings}
@@ -1601,289 +2138,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         )}
       </div>
 
-      {/* Setup & Controls Panel (Course, Winning Rule, Participants) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Course & Win Rule */}
-        <section className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5">
-          {/* Course Selection */}
-          <div>
-            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-              {rt.courseLabel}
-            </h2>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              {(["pinball", "lucky", "superbounce", "spiral"] as RouletteMapId[]).map((id) => {
-                const active = mapId === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => setMapId(id)}
-                    className={`w-full rounded-2xl border p-3 text-left transition disabled:opacity-50 ${
-                      active
-                        ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/15"
-                        : "border-slate-200 bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-slate-900">
-                        {rt.maps[id].name}
-                      </span>
-                      {active && (
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
-                          <Check className="h-3 w-3" />
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {rt.maps[id].desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <hr className="border-slate-100" />
-
-          {/* Winning Rule */}
-          <div>
-            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-              {rt.winRuleLabel}
-            </h2>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { id: "first", label: rt.winFirst },
-                  { id: "last", label: rt.winLast },
-                  { id: "custom", label: rt.winCustom },
-                ] as Array<{ id: WinMode; label: string }>
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={isRunning}
-                  onClick={() => setWinMode(opt.id)}
-                  className={`rounded-xl border px-2 py-2 text-xs font-bold transition disabled:opacity-50 ${
-                    winMode === opt.id
-                      ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
-                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {winMode === "custom" && (
-              <div className="mt-2.5 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2">
-                <span className="text-xs font-semibold text-indigo-900">
-                  {rt.winCustom}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isRunning || customRank <= 1}
-                    onClick={() => setCustomRank((r) => Math.max(1, r - 1))}
-                    className="h-7 w-7 rounded-lg bg-white text-sm font-bold text-slate-700 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    -
-                  </button>
-                  <span className="min-w-[3rem] text-center text-sm font-extrabold text-indigo-700 tabular-nums">
-                    {effectiveTargetRank}
-                    {rt.winRankSuffix}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={isRunning || customRank >= Math.max(1, totalMarbles)}
-                    onClick={() =>
-                      setCustomRank((r) => Math.min(Math.max(1, totalMarbles), r + 1))
-                    }
-                    className="h-7 w-7 rounded-lg bg-white text-sm font-bold text-slate-700 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Right: Participant Selector from Kaihi */}
-        <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Users className="h-4 w-4 text-indigo-600" />
-              {rt.participantsTitle}
-            </h2>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-extrabold text-indigo-700 tabular-nums">
-              {totalMarbles} {rt.selectedMarblesUnit}
-            </span>
-          </div>
-
-          {all ? (
-            <div className="mt-4">
-              <strong className="text-xs text-indigo-600">FREE FOR ALL</strong>
-              <div className="mt-3 flex max-h-80 flex-wrap gap-2 overflow-auto">
-                {roster.map(r => <span key={r.key} className="rounded-full bg-slate-100 px-3 py-1 text-xs">{r.name}</span>)}
-              </div>
-            </div>
-          ) : <>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: "all", label: rt.filterAll },
-                { id: "confirmed", label: rt.filterConfirmed },
-                { id: "paid", label: rt.filterPaid },
-                { id: "unpaid", label: rt.filterUnpaid },
-              ] as Array<{ id: MemberFilter; label: string }>
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                disabled={isRunning}
-                onClick={() => setMemberFilter(f.id)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
-                  memberFilter === f.id
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Quick Selection Utilities */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              disabled={isRunning}
-              onClick={() => selectAllVisible(true)}
-              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {rt.selectAll}
-            </button>
-            <button
-              type="button"
-              disabled={isRunning}
-              onClick={() => selectAllVisible(false)}
-              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {rt.clearAll}
-            </button>
-            <button
-              type="button"
-              disabled={isRunning}
-              onClick={shuffleRoster}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              <Shuffle className="h-3 w-3" />
-              {rt.shuffle}
-            </button>
-          </div>
-
-          {/* Participant Chips with ×N weight stepper */}
-          <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
-            {visibleRoster.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
-                {rt.noMembersInFilter}
-              </div>
-            ) : (
-              visibleRoster.map((entry) => (
-                <div
-                  key={entry.key}
-                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
-                    entry.selected
-                      ? "border-indigo-200 bg-indigo-50/40"
-                      : "border-slate-200/80 bg-slate-50/50 opacity-60"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => toggleEntry(entry.key)}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                  >
-                    <span
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white shadow-xs"
-                      style={{
-                        backgroundColor: entry.selected ? entry.color : "#cbd5e1",
-                      }}
-                    >
-                      {entry.selected && <Check className="h-3 w-3" />}
-                    </span>
-                    <span className="truncate text-sm font-bold text-slate-900">
-                      {entry.name}
-                    </span>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={isRunning || !entry.selected || entry.count <= 1}
-                      onClick={() => adjustEntryCount(entry.key, -1)}
-                      className="h-6 w-6 rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      -
-                    </button>
-                    <span className="w-7 text-center text-xs font-extrabold text-slate-700 tabular-nums">
-                      ×{entry.count}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isRunning || entry.count >= 5}
-                      onClick={() => adjustEntryCount(entry.key, 1)}
-                      className="h-6 w-6 rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      +
-                    </button>
-                    {entry.status === "guest" && (
-                      <button
-                        type="button"
-                        disabled={isRunning}
-                        onClick={() => removeGuest(entry.key)}
-                        className="ml-1 rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        aria-label="Remove guest"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Add Temporary Guest Marble */}
-          <form onSubmit={addGuest} className="mt-3 flex gap-2">
-            <input
-              type="text"
-              disabled={isRunning}
-              value={guestName}
-              onChange={(e) => setGuestName(e.target.value)}
-              placeholder={rt.addGuestPlaceholder}
-              maxLength={40}
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={isRunning || !guestName.trim()}
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {rt.addGuestButton}
-            </button>
-          </form>
-          </>}
-
-          {totalMarbles < 2 && (
-            <p className="mt-2.5 text-xs font-medium text-amber-700">
-              {rt.minMarblesHint}
-            </p>
-          )}
-        </section>
-      </div>
+      {setupPanel}
     </div>
   );
 }

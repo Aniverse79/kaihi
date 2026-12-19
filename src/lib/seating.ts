@@ -6,6 +6,8 @@ export interface Person {
   pairId: number | null;
 }
 export interface Plan {
+  excluded?: number[];
+  clusterPairs?: boolean;
   layout?: FloorLayout;
   size: number;
   byCount: boolean;
@@ -62,6 +64,8 @@ function validCapacities(plan: Plan, count: number) {
 }
 
 export function arrange(people: Person[], plan: Plan): number[][] | null {
+  const excluded = new Set(plan.excluded);
+  people = people.filter(p => !excluded.has(p.id));
   const units = shuffle(groupPeople(people, plan.together));
   if (units.some(u => u.length > 2)) return null;
   const pairs = units.filter(u => u.length === 2);
@@ -96,7 +100,8 @@ export function arrange(people: Person[], plan: Plan): number[][] | null {
       const size = table.ids.length;
       if (size + unit.length > table.limit) continue;
       // Keep pairs spread evenly so single seats never block a later pair.
-      const cost = size * (unit.length === 2 ? 100 : 3)
+      const cluster = plan.clusterPairs && unit.length === 2;
+      const cost = cluster ? -size * 100 - table.limit + Math.random() : size * (unit.length === 2 ? 100 : 3)
         + (plan.balance ? 2 * table.diff * change : 0) + Math.random();
       if (cost < score) { best = table; score = cost; }
     }
@@ -113,6 +118,12 @@ export function validPlan(p: Plan, ids: number[]) {
       [p.balance,p.together,p.byCount].some(v => typeof v !== "boolean")) return false;
   if (p.layout !== undefined && (!p.layout || !["rows","columns"].includes(p.layout.axis) ||
       !Number.isSafeInteger(p.layout.count) || p.layout.count<1 || p.layout.count>9999)) return false;
+  if (p.clusterPairs !== undefined && typeof p.clusterPairs !== "boolean") return false;
+  if (p.excluded !== undefined && !Array.isArray(p.excluded)) return false;
+  const all = new Set(ids);
+  const excluded = new Set(p.excluded);
+  if (excluded.size !== (p.excluded?.length ?? 0) || p.excluded?.some(id => !all.has(id))) return false;
+  ids = ids.filter(id => !excluded.has(id));
   const dims = dimensions(ids.length, p.pairs.length, p);
   if (!dims || p.tables.length !== dims.count || !validCapacities(p,dims.count)) return false;
   const roster = new Set(ids);
@@ -134,7 +145,7 @@ export function validPlan(p: Plan, ids: number[]) {
     if (p.together && seats.get(pair[0]) !== seats.get(pair[1])) return false;
   }
   return seats.size === ids.length && Object.entries(p.genders).every(([id,g]) =>
-    String(Number(id)) === id && roster.has(Number(id)) && ["male","female","unknown"].includes(g));
+    String(Number(id)) === id && all.has(Number(id)) && ["male","female","unknown"].includes(g));
 }
 
 export interface SeatMove { id: number; from: number; to: number }
@@ -225,6 +236,15 @@ export function moveSeats(plan: Plan, capacity: number, source: SeatTarget, dest
       : receiving.includes(id) ? (id === receiving[0] ? moving : []) : [id];
     next[source.table] = a.flatMap(swap);
     return next;
+  }
+  // A linked pair can trade places with two unpaired guests, keeping the other pair intact.
+  if (moving.length === 2 && receiving.length < 2 && b.length+2-receiving.length > targetLimit) {
+    const keepPair = b.some(id => unit(id).length === 2);
+    if (dest.person !== undefined || keepPair) {
+      const needed = b.length+2-targetLimit-receiving.length;
+      const singles = b.filter(id => unit(id).length === 1 && !receiving.includes(id));
+      receiving.push(...singles.slice(0,needed));
+    }
   }
   const replace = (row:number[], remove:number[], add:number[]) => {
     if (!remove.length) return [...row,...add];

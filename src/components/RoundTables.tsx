@@ -44,6 +44,9 @@ export function RoundTables({marked,marker,layout,setLayout,disabled,tables,peop
   const [index,setIndex] = useState(0);
   const [details,setDetails] = useState(!projecting);
   useEffect(() => {
+    if (projecting) setDetails(sessionStorage.getItem("kaihi-details:" + location.pathname) === "yes");
+  },[projecting]);
+  useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       const {width,height} = entry.contentRect;
       setBounds({w:Math.floor(width),h:Math.floor(height)});
@@ -97,7 +100,7 @@ export function RoundTables({marked,marker,layout,setLayout,disabled,tables,peop
         <b>{page+1} / {pages}</b>
         <button aria-label={s.next} onClick={()=>step(1)}><ChevronRight size={18}/></button>
       </>}
-      <button aria-pressed={details} onClick={()=>setDetails(!details)}>{s.details}</button>
+      <button aria-pressed={details} onClick={()=>{setDetails(!details);sessionStorage.setItem("kaihi-details:" + location.pathname, details ? "no":"yes");}}>{s.details}</button>
       <button onClick={exit}><Minimize2 size={16}/>{s.exitScreen}</button>
     </header>}
     <div className={styles.area} ref={area} style={fixed ? {overflow:"auto", minWidth:0}:undefined}>

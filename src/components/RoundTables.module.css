@@ -72,7 +72,9 @@
   background:#ffedb0;
   box-shadow:0 0 0 2px #ffedb0;
 }
-.bar button[aria-pressed] { color:white; }
+.bar > button[aria-pressed] { color:white; }
+.bar .picker button:not([aria-pressed=true]) { color:#273650; background:#fff; }
+.bar .picker button:not([aria-pressed=true]):hover { background:#dbeafe; }
 .bar button[aria-pressed=true]:has(i) { background:#ffecb0; color:#78350f; }
 @media (prefers-reduced-motion:no-preference) {
   .guest[data-moved] .avatar { animation:arrival 1.5s ease-in-out 3; }

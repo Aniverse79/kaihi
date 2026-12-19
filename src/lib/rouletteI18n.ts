@@ -58,6 +58,23 @@ export interface RouletteDictionary {
   finalStandings: string;
   playAgain: string;
   changeSettings: string;
+  settingsButton: string;
+  settingsTitle: string;
+  closeSettings: string;
+  noRepeatWinners: string;
+  wonBadge: string;
+  resetWinners: string;
+  genderLabel: string;
+  genderAll: string;
+  genderMale: string;
+  genderFemale: string;
+  genderHint: string;
+  skillModeLabel: string;
+  skillOff: string;
+  skillOn: string;
+  skillDescOff: string;
+  skillDescOn: string;
+  skillLockedHint: string;
 }
 
 export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
@@ -128,6 +145,23 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     finalStandings: "最終順位",
     playAgain: "同じ設定でもう一度",
     changeSettings: "設定を変える",
+    settingsButton: "設定",
+    settingsTitle: "ゲーム設定",
+    closeSettings: "閉じる",
+    noRepeatWinners: "当選済みの人は除外する",
+    wonBadge: "当選済み",
+    resetWinners: "当選履歴をリセット",
+    genderLabel: "性別",
+    genderAll: "全員",
+    genderMale: "男性",
+    genderFemale: "女性",
+    genderHint: "各参加者の ♂/♀ を押して設定すると、男性のみ・女性のみで抽選できます。",
+    skillModeLabel: "ゲームモード",
+    skillOff: "シンプル",
+    skillOn: "能力あり",
+    skillDescOff: "純粋な物理と運だけで決まる、いつものマーブルレース。",
+    skillDescOn: "3〜5秒ごとに ウェブ・衝撃波・ダッシュ・入れ替え・粘着ゾーン がランダム発動！終盤の逆転チャンス。",
+    skillLockedHint: "レース中はモードを変更できません。終了後に切り替えてください。",
   },
   ko: {
     pageTitle: "마블 룰렛",
@@ -196,6 +230,23 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     finalStandings: "최종 순위",
     playAgain: "같은 설정으로 다시 하기",
     changeSettings: "설정 변경",
+    settingsButton: "설정",
+    settingsTitle: "게임 설정",
+    closeSettings: "닫기",
+    noRepeatWinners: "이미 당첨된 사람은 제외",
+    wonBadge: "당첨 완료",
+    resetWinners: "당첨 기록 초기화",
+    genderLabel: "성별",
+    genderAll: "전체",
+    genderMale: "남자",
+    genderFemale: "여자",
+    genderHint: "참가자별 ♂/♀를 눌러 지정하면 남자만·여자만 추첨할 수 있어요.",
+    skillModeLabel: "게임 모드",
+    skillOff: "심플",
+    skillOn: "능력 버전",
+    skillDescOff: "순수 물리와 운으로만 결정되는 기본 마블 레이스.",
+    skillDescOn: "3~5초마다 거미줄·충격파·부스터·위치교환·끈끈이 존이 랜덤 발동! 막판 역전 찬스.",
+    skillLockedHint: "레이스 중에는 모드를 바꿀 수 없어요. 끝난 뒤 전환해 주세요.",
   },
   en: {
     pageTitle: "Marble Roulette",
@@ -264,5 +315,22 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     finalStandings: "Final Standings",
     playAgain: "Race Again",
     changeSettings: "Edit Setup",
+    settingsButton: "Settings",
+    settingsTitle: "Game Settings",
+    closeSettings: "Close",
+    noRepeatWinners: "Exclude previous winners",
+    wonBadge: "Won",
+    resetWinners: "Reset winner history",
+    genderLabel: "Gender",
+    genderAll: "All",
+    genderMale: "Men",
+    genderFemale: "Women",
+    genderHint: "Tap ♂/♀ on each participant, then filter to men only or women only.",
+    skillModeLabel: "Game mode",
+    skillOff: "Simple",
+    skillOn: "Abilities",
+    skillDescOff: "Classic marble race decided by pure physics and luck.",
+    skillDescOn: "Every 3-5s a random skill fires: Web Pull, Shockwave, Nitro, Swap, Sticky Zone. Big comebacks possible!",
+    skillLockedHint: "Mode cannot be changed during a race. Switch after it ends.",
   },
 };

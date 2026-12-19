@@ -141,3 +141,30 @@ test("highlight only people who switched tables, never their stationary neighbor
   assert.equal(movedGuests(original,original).size,0);
   assert.equal(movedGuests(null,original).size,0);
 });
+
+test("exclude organizers from seating while validating against the whole event roster",()=>{
+  const guests=roster(9,2);
+  const ids=guests.map(g=>g.id);
+  const plan={...blank,size:4,excluded:[9],clusterPairs:true,pairs:[[1,2],[3,4]],genders:{9:"male"}};
+  const tables=arrange(guests,plan);
+  assert.equal(tables.length,2);
+  assert.ok(tables.some(row=>[1,2,3,4].every(id=>row.includes(id))));
+  assert.ok(validPlan({...plan,tables},ids));
+  assert.ok(!tables.flat().includes(9));
+  for (const excluded of [[],[9,9],[10],[1],[9,10],null]) {
+    assert.ok(!validPlan({...plan,tables,excluded},ids));
+  }
+  assert.ok(!validPlan({...plan,tables,pairs:[[1,9]]},ids));
+});
+
+test("a second couple can join a full table by moving two singles together",()=>{
+  const p={...blank,size:4,pairs:[[1,2],[5,6]],tables:[[1,2,3,4],[5,6,7,8]]};
+  for(const person of [undefined,7,8]) {
+    const tables=moveSeats(p,4,{table:0,person:1},{table:1,person});
+    assert.ok(validPlan({...p,tables},p.tables.flat()));
+    assert.deepEqual(tables[1].slice().sort(),[1,2,5,6]);
+    assert.deepEqual(tables[0].slice().sort(),[3,4,7,8]);
+  }
+  const next=moveSeats({...p,tables:[[1,2,3,4],[5,6,7]]},4,{table:0,person:1},{table:1});
+  assert.deepEqual(next[1],[5,6,1,2]);
+});
