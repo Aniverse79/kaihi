@@ -126,3 +126,63 @@ export function validPlan(p: Plan, ids: number[]) {
   return seats.size === ids.length && Object.entries(p.genders).every(([id,g]) =>
     String(Number(id)) === id && roster.has(Number(id)) && ["male","female","unknown"].includes(g));
 }
+
+export interface SeatMove { id: number; from: number; to: number }
+
+export function rotateSeats(plan: Plan, count: number, random: boolean, fixed: boolean) {
+  const n = plan.tables.length;
+  if (n < 2 || !Number.isSafeInteger(count) || count < 1) return null;
+  const partners = new Map<number, number>();
+  for (const [a,b] of plan.pairs) {
+    partners.set(a,b);
+    partners.set(b,a);
+  }
+  const order = plan.tables.map((_,i) => i);
+  const cycle = random ? shuffle(order) : order;
+  const groups: { ids: number[]; from: number; to: number }[] = [];
+  for (const [index,from] of cycle.entries()) {
+    const row = plan.tables[from];
+    const singles: number[] = [];
+    const doubles: number[][] = [];
+    for (const id of row) {
+      const partner = partners.get(id);
+      if (partner === undefined) singles.push(id);
+      else if (!fixed) {
+        if (!plan.together) singles.push(id);
+        else if (id < partner) doubles.push([id,partner]);
+      }
+    }
+    // Choose a feasible number of whole pairs without repeated random draws.
+    const min = Math.max(0, Math.ceil((count - singles.length) / 2));
+    const max = Math.min(doubles.length, Math.floor(count / 2));
+    if (min > max) return null;
+    const k = min + Math.floor(Math.random() * (max - min + 1));
+    const chosen = [...shuffle(doubles).slice(0,k),
+      ...shuffle(singles).slice(0,count - 2*k).map(id => [id])];
+    const to = cycle[(index + 1) % n];
+    for (const ids of chosen) groups.push({ids,from,to});
+  }
+  // A cycle guarantees a valid starting assignment. Mix equal-size groups
+  // without changing table occupancy or returning anyone to their source.
+  if (random) {
+    for (const width of [1,2]) {
+      const pool = groups.filter(g => g.ids.length === width);
+      const buckets = cycle.map(from => pool.filter(g => g.from === from));
+      const layers = Math.min(...buckets.map(bucket => bucket.length));
+      for (let layer = 0; layer < layers; layer++) {
+        const offset = 1 + Math.floor(Math.random() * (n-1));
+        buckets.forEach((bucket,i) => { bucket[layer].to = cycle[(i+offset)%n]; });
+      }
+      for (let i = 0; i < pool.length * 6; i++) {
+        const a = pool[i % pool.length];
+        const b = pool[Math.floor(Math.random() * pool.length)];
+        if (a.from !== b.to && b.from !== a.to) [a.to,b.to] = [b.to,a.to];
+      }
+    }
+  }
+  const moves: SeatMove[] = groups.flatMap(g => g.ids.map(id => ({id,from:g.from,to:g.to})));
+  const leaving = new Set(moves.map(m => m.id));
+  const tables = plan.tables.map(row => row.filter(id => !leaving.has(id)));
+  for (const {id,to} of moves) tables[to].push(id);
+  return {tables, moves: moves.sort((a,b) => a.from - b.from)};
+}

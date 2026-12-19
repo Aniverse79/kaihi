@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { RotationPanel } from "./RotationPanel";
+import { useState, useEffect } from "react";
 import { ArrowLeft, Download, LayoutGrid, List, Save, Shuffle, Users, Heart, Check } from "lucide-react";
 import { arrange, dimensions, groupPeople, type Person, type Plan, type SeatGender } from "@/lib/seating";
 import { seatLabels } from "@/lib/seatLabels";
@@ -30,6 +31,26 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
     genders: Object.fromEntries(Object.entries(initial.genders).filter(([i]) => ids.has(+i))),
     tables: initial.tables.map(row => row.filter(i => ids.has(i)))
   }));
+  const [previous, setPrevious] = useState<number[][] | null>(null);
+  useEffect(() => {
+    const leave = () => window.location.replace("/e/" + id);
+    const verify = async () => {
+      try {
+        const response = await fetch("/api/events/" + id + "/seating", {cache:"no-store"});
+        if (!response.ok) leave();
+      } catch { leave(); }
+    };
+    void verify();
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel("kaihi-lock-" + id) : null;
+    if (channel) channel.onmessage = leave;
+    window.addEventListener("focus", verify);
+    window.addEventListener("pageshow", verify);
+    return () => {
+      channel?.close();
+      window.removeEventListener("focus", verify);
+      window.removeEventListener("pageshow", verify);
+    };
+  }, [id]);
   const [members, setMembers] = useState(roster);
   const [list, setList] = useState(!admin);
   const [query, setQuery] = useState("");
@@ -58,6 +79,7 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
   const matches = (p: Person, text: string) => p.name.normalize("NFKC").toLowerCase().includes(text.normalize("NFKC").trim().toLowerCase());
 
   function change(patch: Partial<Plan>, reset = true) {
+    setPrevious(null);
     setPlan(prev => ({ ...prev, ...(reset ? { tables: [] } : {}), ...patch }));
     select([]);
     setDirty(true);
@@ -170,6 +192,15 @@ export function SeatingPlanner({ id, title, admin, syncGender, roster, initial }
             {s[key]}<input className={toggle} type="checkbox" checked={plan[key]} onChange={() => change({[key]:!plan[key]})}/>
           </label>)}
           <button className={primary+" w-full py-3.5"} disabled={!dims} onClick={run}><Shuffle size={16}/>{s.run}</button>
+          {tables.length > 0 && !stale && <RotationPanel plan={plan}
+            names={new Map(people.map(p => [p.id,p.name]))}
+            apply={next => {
+              change({tables:next},false);
+              setPrevious(tables);
+              setList(false);
+              setEditing(false);
+            }}
+            undo={previous ? () => change({tables:previous},false) : null} />}
           <div className="space-y-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
             <div className="flex justify-between">{s.ratio}<b>{m} : {w}</b></div>
             <div className="flex justify-between">{s.paired}<b>{done}/{pairs.length} · {pairs.length ? Math.round(100*done/pairs.length)+"%" : "—"}</b></div>

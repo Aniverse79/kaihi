@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { isOrganizerAuthenticated } from "@/lib/auth";
 import { getEventDTO, getRawEventById } from "@/lib/db";
 import { blank, type Plan } from "@/lib/seating";
@@ -11,10 +12,10 @@ export default async function SeatingPage({ params }: { params: Promise<{ id: st
   const raw = await getRawEventById(id);
   if (!raw) return <EventNotFound />;
   const admin = await isOrganizerAuthenticated(id, raw.pin_hash);
+  if (!admin) redirect("/e/" + id);
   const event = await getEventDTO(id, admin);
   if (!event) return <EventNotFound />;
-  const saved: Plan = raw.seating_plan ? JSON.parse(raw.seating_plan) : blank;
-  const plan = admin ? saved : { ...blank, tables: saved.tables };
+  const plan: Plan = raw.seating_plan ? JSON.parse(raw.seating_plan) : blank;
   const roster = event.members.map(({ id, name, gender }) => ({
     id, name, gender: gender || "unknown" as const, pairId: null
   }));

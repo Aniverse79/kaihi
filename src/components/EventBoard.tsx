@@ -177,6 +177,12 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     if (res.ok) {
       const data = await res.json();
       setEvent(data.event);
+      router.refresh();
+      if ("BroadcastChannel" in window) {
+        const channel = new BroadcastChannel("kaihi-lock-" + event.id);
+        channel.postMessage("lock");
+        channel.close();
+      }
     }
   };
 
@@ -1330,7 +1336,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             <h2 className="text-base font-extrabold">{t.sectionNames.game}</h2>
             {renderReorderControls("game")}
           </div>
-          <EventTools id={event.id} />
+          <EventTools id={event.id} admin={event.isOrganizer} />
         </section>
       );
     }

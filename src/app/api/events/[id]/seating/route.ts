@@ -17,3 +17,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     genders: event.collectGender ? {} : genders }));
   return new Response(null, { status: 204 });
 }
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const raw = await getRawEventById(id);
+  const allowed = raw && await isOrganizerAuthenticated(id, raw.pin_hash);
+  return new Response(null, { status: allowed ? 204 : 403, headers: { "Cache-Control": "no-store" } });
+}

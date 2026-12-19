@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
+import { rotateSeats, arrange, blank, dimensions, validPlan } from "../src/lib/seating.ts";
 
 function roster(n, pairs) {
   return Array.from({length:n}, (_, i) => ({
@@ -48,4 +48,44 @@ test("odd capacities, unknown genders and manual moves", () => {
   assert.ok(validPlan({...plan,together:false,tables:[[1,3,5],[2,4,6]]},ids));
   assert.equal(arrange(people,{...plan,size:0}),null);
   assert.equal(arrange([],plan),null);
+});
+
+test("seat rotation preserves occupancy, moves exact counts, and respects fixed and linked pairs", () => {
+  const tables = [[1,2,3,4,5],[6,7,8,9],[10,11,12,13,14],[15,16,17,18]];
+  const pairs = [[1,2],[6,7],[10,11],[15,16]];
+  const before = JSON.stringify(tables);
+  for (const fixed of [true,false]) for (const together of [true,false]) {
+    for (const random of [true,false]) for (let count=1; count <= (fixed?2:4); count++) {
+      for (let attempt=0; attempt<50; attempt++) {
+        const result = rotateSeats({...blank,tables,pairs,together},count,random,fixed);
+        assert.ok(result);
+        assert.equal(result.moves.length, count*tables.length);
+        assert.deepEqual(result.tables.map(r=>r.length),tables.map(r=>r.length));
+        assert.deepEqual(result.tables.flat().sort(),tables.flat().sort());
+        for (const [i,row] of tables.entries()) {
+          assert.equal(result.moves.filter(m=>m.from===i).length,count);
+          assert.equal(row.filter(id=>!result.tables[i].includes(id)).length,count);
+        }
+        for (const {id,from,to} of result.moves) {
+          assert.notEqual(from,to);
+          assert.ok(tables[from].includes(id) && result.tables[to].includes(id));
+          if (!random) assert.equal(to,(from+1)%tables.length);
+          if (fixed) assert.ok(!pairs.flat().includes(id));
+        }
+        if (together) for (const [a,b] of pairs) {
+          assert.ok(result.tables.some(row=>row.includes(a)&&row.includes(b)));
+        }
+        assert.equal(JSON.stringify(tables),before);
+      }
+    }
+  }
+});
+
+test("infeasible rotations never partially move people", () => {
+  const p = {...blank,tables:[[1,2],[3,4]],pairs:[[1,2]]};
+  for (const count of [0,-1,1.5,3,NaN]) assert.equal(rotateSeats(p,count,true,false),null);
+  assert.equal(rotateSeats(p,1,true,false),null);
+  assert.equal(rotateSeats(p,2,true,true),null);
+  assert.equal(rotateSeats({...p,tables:[[1,2]]},1,false,false),null);
+  assert.ok(rotateSeats({...p,together:false},1,true,false));
 });
