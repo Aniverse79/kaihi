@@ -172,13 +172,21 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       // ignore
     }
   };
-  const [genders, setGenders] = useState<Record<string, "m" | "f">>({});
+  const [overrides, setGenders] = useState<Record<string, "m" | "f">>({});
+  const genders = useMemo(() => {
+    const result = { ...overrides };
+    for (const member of event.members) {
+      if (member.gender === "male" || member.gender === "female") result["m-" + member.id] = member.gender === "male" ? "m" : "f";
+    }
+    return result;
+  }, [event.members, overrides]);
   const [genderFilter, setGenderFilter] = useState<"all" | "m" | "f">("all");
   const genderStorageKey = `kaihi-gender-${event.id}`;
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(genderStorageKey);
-      if (raw) setGenders(JSON.parse(raw));
+      const saved = JSON.parse(raw || "{}");
+      setGenders(saved && typeof saved === "object" ? saved : {});
     } catch {
       // ignore
     }
@@ -196,8 +204,15 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       return next;
     });
   };
-  const [excludeWinners, setExcludeWinners] = useState(true);
+  const [excludeWinners, setExcludeWinners] = useState(!all);
   const [wonKeys, setWonKeys] = useState<string[]>([]);
+  const [allWinners, setAllWinners] = useState<LeaderboardItem[]>([]);
+  const selectWinners = () => {
+    setExcludeWinners(false);
+    setMemberFilter("all");
+    setGenderFilter("all");
+    setRoster(prev => prev.map(r => ({...r, selected: wonKeys.includes(r.key)})));
+  };
 
   // Game configuration
   const [mapId, setMapId] = useState<RouletteMapId>("pinball");
@@ -282,6 +297,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   // Filtered roster display
   const visibleRoster = useMemo(() => {
     return roster.filter((r) => {
+      if (genderFilter !== "all" && genders[r.key] !== genderFilter) return false;
       if (r.status === "guest") return true;
       if (memberFilter === "all") return true;
       if (memberFilter === "confirmed") return r.status === "confirmed";
@@ -290,14 +306,13 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       if (memberFilter === "unpaid") return r.status === "unpaid";
       return true;
     });
-  }, [roster, memberFilter]);
+  }, [roster, memberFilter, genderFilter, genders]);
 
   // Expand selected entries by count into actual marble specs
   const activeMarbleSpecs = useMemo(() => {
     const specs: Array<{ id: string; name: string; color: string }> = [];
     for (const entry of visibleRoster) {
       if (excludeWinners && wonKeys.includes(entry.key)) continue;
-      if (genderFilter !== "all" && genders[entry.key] !== genderFilter) continue;
       if (!entry.selected || entry.count <= 0) continue;
       for (let i = 0; i < entry.count; i++) {
         specs.push({
@@ -308,20 +323,20 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
       }
     }
     return specs;
-  }, [visibleRoster, excludeWinners, wonKeys, genderFilter, genders]);
+  }, [visibleRoster, excludeWinners, wonKeys]);
 
   const totalMarbles = activeMarbleSpecs.length;
 
   const effectiveTargetRank = useMemo(() => {
     if (totalMarbles <= 0) return 1;
     if (winMode === "first") return 1;
-    if (winMode === "last") return totalMarbles;
+    if (winMode === "last" || winMode === "everyone") return totalMarbles;
     return Math.min(Math.max(1, customRank), totalMarbles);
   }, [winMode, customRank, totalMarbles]);
 
   useEffect(() => {
-    targetRankRef.current = effectiveTargetRank;
-  }, [effectiveTargetRank]);
+    if (phase === "idle") targetRankRef.current = effectiveTargetRank;
+  }, [effectiveTargetRank, phase]);
 
   // Keep customRank clamped when marble count changes
   useEffect(() => {
@@ -862,7 +877,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         );
 
         const targetRank = targetRankRef.current;
-        const isLastMode = winModeRef.current === "last";
+        const isLastMode = winModeRef.current === "last" || winModeRef.current === "everyone";
 
         if (byLead.length > 0) {
           focusMarble = isLastMode ? byLead[byLead.length - 1] : byLead[0];
@@ -964,8 +979,19 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                   finished: true,
                 };
                 setWinner(winItem);
-                const wonKey = m.id.replace(/_\d+$/, "");
-                setWonKeys((prev) => (prev.includes(wonKey) ? prev : [...prev, wonKey]));
+                const results = winModeRef.current === "everyone"
+                  ? [...marbles].sort((a,b) => a.finishedRank! - b.finishedRank!)
+                  : [winItem];
+                const keys = new Set<string>();
+                const unique: LeaderboardItem[] = [];
+                for (const result of results) {
+                  const key = result.id.replace(/_\d+$/, "");
+                  if (keys.has(key)) continue;
+                  keys.add(key);
+                  unique.push({id:result.id, color:result.color, name:result.name, rank:unique.length+1, finished:true});
+                }
+                setAllWinners(unique);
+                setWonKeys(prev => Array.from(new Set([...prev,...keys])));
                 window.setTimeout(() => {
                   setShowWinnerModal(true);
                 }, 900);
@@ -1222,6 +1248,9 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
     setShowWinnerModal(false);
     setWinner(null);
     setRaceProgressPct(0);
+    setAllWinners([]);
+    targetRankRef.current = effectiveTargetRank;
+    winModeRef.current = winMode;
     setupWorld(activeMarbleSpecs, mapId, true);
 
     phaseRef.current = "countdown";
@@ -1373,7 +1402,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   const isRunning = phase === "countdown" || phase === "racing";
 
   const winnerSubtitle =
-    winMode === "first"
+    winMode === "everyone" ? rt.winEveryone : winMode === "first"
       ? rt.winnerSubtitleFirst
       : winMode === "last"
       ? rt.winnerSubtitleLast
@@ -1476,12 +1505,13 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
             <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
               {rt.winRuleLabel}
             </h2>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {(
                 [
                   { id: "first", label: rt.winFirst },
                   { id: "last", label: rt.winLast },
                   { id: "custom", label: rt.winCustom },
+                  { id: "everyone", label: rt.winEveryone },
                 ] as Array<{ id: WinMode; label: string }>
               ).map((opt) => (
                 <button
@@ -1621,6 +1651,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 key={g.id}
                 type="button"
                 disabled={isRunning}
+                aria-pressed={genderFilter === g.id}
                 onClick={() => setGenderFilter(g.id)}
                 className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition disabled:opacity-50 ${
                   genderFilter === g.id
@@ -1635,7 +1666,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 {g.label}
               </button>
             ))}
-            <span className="w-full text-[11px] text-sky-800/80">{rt.genderHint}</span>
+            <span className="w-full text-[11px] text-sky-800/80">{event.isOrganizer ? rt.genderHint : rt.privateGenderHint}</span>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
@@ -1654,6 +1685,12 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 </span>
               )}
             </label>
+            {wonKeys.length > 0 && (
+              <button type="button" disabled={isRunning} onClick={selectWinners}
+                className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-bold text-amber-900">
+                {rt.selectWinners}
+              </button>
+            )}
             {wonKeys.length > 0 && (
               <button
                 type="button"
@@ -1713,7 +1750,8 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                       <button
                         key={g}
                         type="button"
-                        disabled={isRunning}
+                        aria-pressed={genders[entry.key] === g}
+                        disabled={isRunning || event.members.some(m => "m-"+m.id === entry.key && !!m.gender)}
                         onClick={() => setGender(entry.key, g)}
                         className={`h-6 w-6 rounded-md text-xs font-black transition disabled:opacity-40 ${
                           genders[entry.key] === g
@@ -1882,7 +1920,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
 
           <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-indigo-600/95 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs backdrop-blur-sm sm:text-sm">
             <Trophy className="h-4 w-4 text-amber-300" />
-            {winMode === "first"
+            {winMode === "everyone" ? rt.winEveryone : winMode === "first"
               ? rt.winFirst
               : winMode === "last"
               ? rt.winLast
@@ -1913,7 +1951,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
             </div>
             <div className="max-h-64 space-y-1.5 overflow-y-auto pr-0.5">
               {leaderboard.slice(0, 12).map((item) => {
-                const isTarget = item.rank === effectiveTargetRank;
+                const isTarget = winMode === "everyone" ? item.finished : item.rank === effectiveTargetRank;
                 return (
                   <div
                     key={item.id}
@@ -2078,6 +2116,9 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
               <p className="mt-3 text-xs font-extrabold uppercase tracking-widest text-indigo-600">
                 {rt.winnerTitle}
               </p>
+              {winMode === "everyone" ? (
+                <p className="mt-2 text-xl font-black text-indigo-700">{rt.winEveryone} · {allWinners.length}</p>
+              ) : <>
               <div className="mt-2 inline-flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2.5">
                 <span
                   className="h-5 w-5 rounded-full shadow-xs ring-2 ring-white"
@@ -2090,6 +2131,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
               <p className="mt-2 text-xs font-medium text-slate-500">
                 {winnerSubtitle}
               </p>
+              </>}
 
               {/* Final Standings */}
               <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-left">
@@ -2097,11 +2139,11 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                   {rt.finalStandings}
                 </div>
                 <div className="max-h-40 space-y-1 overflow-y-auto">
-                  {leaderboard.map((row) => (
+                  {(winMode === "everyone" ? allWinners : leaderboard).map((row) => (
                     <div
                       key={row.id}
                       className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-sm ${
-                        row.id === winner.id
+                        winMode === "everyone" || row.id === winner.id
                           ? "bg-[#edfbe0] font-bold text-[#1e5c15] ring-1 ring-[#b5e48c]"
                           : "bg-white text-slate-700"
                       }`}
@@ -2116,7 +2158,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                         />
                         <span>{row.name}</span>
                       </div>
-                      {row.id === winner.id && (
+                      {(winMode === "everyone" || row.id === winner.id) && (
                         <span className="rounded-full bg-[#d2f4b5] px-2 py-0.5 text-[10px] font-extrabold text-[#1e5c15]">
                           🏆 {rt.targetRankTag}
                         </span>
@@ -2139,11 +2181,11 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 </button>
                 <button
                   type="button"
-                  onClick={startRace}
+                  onClick={() => { if (activeMarbleSpecs.length < 2) { selectWinners(); resetRace(); setShowSettings(true); } else startRace(); }}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-indigo-700"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  {rt.playAgain}
+                  {activeMarbleSpecs.length < 2 ? rt.selectWinners : rt.playAgain}
                 </button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import type { Locale } from "./types";
 
 export type RouletteMapId = "pinball" | "lucky" | "superbounce" | "spiral";
-export type WinMode = "first" | "last" | "custom";
+export type WinMode = "first" | "last" | "custom" | "everyone";
 export type MemberFilter = "all" | "confirmed" | "paid" | "unpaid";
 
 export interface RouletteDictionary {
@@ -29,6 +29,9 @@ export interface RouletteDictionary {
   winRuleLabel: string;
   winFirst: string;
   winLast: string;
+  winEveryone: string;
+  selectWinners: string;
+  privateGenderHint: string;
   winCustom: string;
   winRankSuffix: string;
   resolutionLabel: string;
@@ -118,6 +121,9 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     winRuleLabel: "当選ルール",
     winFirst: "1位が当選",
     winLast: "最下位が当選",
+    winEveryone: "全員当選",
+    selectWinners: "当選者を全員選択",
+    privateGenderHint: "登録情報は幹事専用です。「全員」で性別を指定するとこの端末で絞り込めます。",
     winCustom: "順位を指定",
     winRankSuffix: "位",
     resolutionLabel: "画質",
@@ -155,12 +161,12 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     genderAll: "全員",
     genderMale: "男性",
     genderFemale: "女性",
-    genderHint: "各参加者の ♂/♀ を押して設定すると、男性のみ・女性のみで抽選できます。",
+    genderHint: "参加登録または座席配置で保存した性別を使用します。未設定の人は「全員」で指定できます。",
     skillModeLabel: "ゲームモード",
     skillOff: "シンプル",
     skillOn: "能力あり",
     skillDescOff: "純粋な物理と運だけで決まる、いつものマーブルレース。",
-    skillDescOn: "3〜5秒ごとに ウェブ・衝撃波・ダッシュ・入れ替え・粘着ゾーン がランダム発動！終盤の逆転チャンス。",
+    skillDescOn: "3〜5秒ごとに ウェブ・衝撃波・ダッシュ・粘着ゾーン がランダム発動！終盤の逆転チャンス。",
     skillLockedHint: "レース中はモードを変更できません。終了後に切り替えてください。",
   },
   ko: {
@@ -203,6 +209,9 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     winRuleLabel: "당첨 조건",
     winFirst: "1등 당첨",
     winLast: "꼴찌 당첨",
+    winEveryone: "전원 당첨",
+    selectWinners: "이전 당첨자 전부 선택",
+    privateGenderHint: "등록 성별은 간사만 볼 수 있습니다. 전체에서 이 기기에 사용할 성별을 지정하세요.",
     winCustom: "순위 지정",
     winRankSuffix: "위",
     resolutionLabel: "해상도",
@@ -240,12 +249,12 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     genderAll: "전체",
     genderMale: "남자",
     genderFemale: "여자",
-    genderHint: "참가자별 ♂/♀를 눌러 지정하면 남자만·여자만 추첨할 수 있어요.",
+    genderHint: "참가자 등록 또는 좌석 배치에 저장한 성별이 자동 적용됩니다. 미지정 참가자는 전체에서 지정하세요.",
     skillModeLabel: "게임 모드",
     skillOff: "심플",
     skillOn: "능력 버전",
     skillDescOff: "순수 물리와 운으로만 결정되는 기본 마블 레이스.",
-    skillDescOn: "3~5초마다 거미줄·충격파·부스터·위치교환·끈끈이 존이 랜덤 발동! 막판 역전 찬스.",
+    skillDescOn: "3~5초마다 거미줄·충격파·부스터·끈끈이 존이 랜덤 발동! 막판 역전 찬스.",
     skillLockedHint: "레이스 중에는 모드를 바꿀 수 없어요. 끝난 뒤 전환해 주세요.",
   },
   en: {
@@ -288,6 +297,9 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     winRuleLabel: "Winning Rule",
     winFirst: "1st Place Wins",
     winLast: "Last Place Wins",
+    winEveryone: "Everyone wins",
+    selectWinners: "Select all previous winners",
+    privateGenderHint: "Only organizers see registered genders. Assign genders under All on this device.",
     winCustom: "Custom Rank",
     winRankSuffix: "",
     resolutionLabel: "Quality",
@@ -325,12 +337,12 @@ export const ROULETTE_DICTIONARIES: Record<Locale, RouletteDictionary> = {
     genderAll: "All",
     genderMale: "Men",
     genderFemale: "Women",
-    genderHint: "Tap ♂/♀ on each participant, then filter to men only or women only.",
+    genderHint: "Uses genders saved in registration or the seating planner. Assign missing ones under All.",
     skillModeLabel: "Game mode",
     skillOff: "Simple",
     skillOn: "Abilities",
     skillDescOff: "Classic marble race decided by pure physics and luck.",
-    skillDescOn: "Every 3-5s a random skill fires: Web Pull, Shockwave, Nitro, Swap, Sticky Zone. Big comebacks possible!",
+    skillDescOn: "Every 3-5s a random skill fires: Web Pull, Shockwave, Nitro, Sticky Zone. Big comebacks possible!",
     skillLockedHint: "Mode cannot be changed during a race. Switch after it ends.",
   },
 };

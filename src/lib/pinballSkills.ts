@@ -7,7 +7,7 @@ import Matter from "matter-js";
  * Every force/velocity change is clamped so marbles never tunnel through walls.
  */
 
-export type SkillKind = "webPull" | "shockwave" | "nitro" | "swap" | "sticky";
+export type SkillKind = "webPull" | "shockwave" | "nitro" | "sticky";
 
 export interface SkillMarble {
   id: string;
@@ -25,9 +25,6 @@ interface Effect {
   targetId?: string;
   hitIds?: string[];
   trail?: Array<{ x: number; y: number }>;
-  swapped?: boolean;
-  swapFrom?: { x: number; y: number };
-  swapTo?: { x: number; y: number };
   affected?: Set<string>;
   seed: number;
   origin?: { x: number; y: number };
@@ -58,13 +55,12 @@ const SHOCK_RADIUS_DIAMETERS = 3.5;
 const FINAL_ZONE = 0.8; // leader progress after which cooldowns shrink
 const FINAL_COOLDOWN_SCALE = 0.7; // -30%
 
-const ALL_KINDS: SkillKind[] = ["webPull", "shockwave", "nitro", "swap", "sticky"];
+const ALL_KINDS: SkillKind[] = ["webPull", "shockwave", "nitro", "sticky"];
 
 const TOAST_LABEL: Record<SkillKind, string> = {
   webPull: "\uD83D\uDD78 Web Pull!",
   shockwave: "\u26A1 Shockwave!",
   nitro: "\uD83D\uDD25 Nitro Dash!",
-  swap: "\uD83D\uDD04 Swap!",
   sticky: "\uD83E\uDDF2 Sticky Zone!",
 };
 
@@ -72,7 +68,6 @@ const TOAST_COLOR: Record<SkillKind, string> = {
   webPull: "#e2e8f0",
   shockwave: "#fde047",
   nitro: "#fb923c",
-  swap: "#c084fc",
   sticky: "#f472b6",
 };
 
@@ -203,23 +198,6 @@ function cast(state: SkillState, marbles: SkillMarble[], radius: number) {
       seed,
     });
     pushToast(state, kind, caster);
-  } else if (kind === "swap") {
-    const behind = ranked.slice(1);
-    if (behind.length === 0) return;
-    const caster = weightedPick(behind, (i) => 1 + i);
-    const casterIdx = ranked.findIndex((m) => m.id === caster.id);
-    const topPool = ranked.slice(0, Math.max(1, Math.min(3, casterIdx)));
-    const target = topPool[Math.floor(Math.random() * topPool.length)];
-    state.effects.push({
-      kind,
-      start: state.t,
-      duration: 800, // 300ms warning + 500ms trail/particles
-      casterId: caster.id,
-      targetId: target.id,
-      swapped: false,
-      seed,
-    });
-    pushToast(state, kind, caster);
   } else if (kind === "sticky") {
     const caster = ranked[Math.floor(Math.random() * ranked.length)];
     state.effects.push({
@@ -284,24 +262,6 @@ export function updateSkills(
         const tr = e.trail!;
         tr.push({ x: caster.body.position.x, y: caster.body.position.y });
         if (tr.length > 14) tr.shift();
-      } else if (e.kind === "swap" && caster && target) {
-        if (!e.swapped && elapsed >= 300) {
-          if (target.finishedRank === null) {
-            const pa = { x: caster.body.position.x, y: caster.body.position.y };
-            const pb = { x: target.body.position.x, y: target.body.position.y };
-            const va = { x: caster.body.velocity.x, y: caster.body.velocity.y };
-            const vb = { x: target.body.velocity.x, y: target.body.velocity.y };
-            Matter.Body.setPosition(caster.body, pb);
-            Matter.Body.setPosition(target.body, pa);
-            Matter.Body.setVelocity(caster.body, vb);
-            Matter.Body.setVelocity(target.body, va);
-            clampSpeed(caster.body);
-            clampSpeed(target.body);
-            e.swapFrom = pa;
-            e.swapTo = pb;
-          }
-          e.swapped = true;
-        }
       } else if (e.kind === "sticky" && target) {
         if (target.finishedRank !== null) {
           done = true;
@@ -398,6 +358,28 @@ export function drawSkills(
     const p = Math.min(1, Math.max(0, elapsed / e.duration));
     const caster = byId.get(e.casterId);
     const target = e.targetId ? byId.get(e.targetId) : undefined;
+
+    if (layer === "under" && caster && caster.finishedRank === null) {
+      const {x,y} = caster.body.position;
+      const color = TOAST_COLOR[e.kind];
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed / 110);
+      const outer = radius * (2.4 + pulse * 0.45);
+      ctx.save();
+      const halo = ctx.createRadialGradient(x,y,radius * 0.75,x,y,outer);
+      halo.addColorStop(0,"#ffffff");
+      halo.addColorStop(0.28,color + "e6");
+      halo.addColorStop(1,color + "00");
+      ctx.fillStyle = halo;
+      ctx.fillRect(x - outer,y - outer,outer * 2,outer * 2);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = Math.max(2,radius * 0.16);
+      ctx.beginPath();
+      ctx.arc(x,y,radius * (1.22 + pulse * 0.08),0,2 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (layer === "under") {
       if (e.kind === "sticky" && target) {
@@ -506,47 +488,6 @@ export function drawSkills(
           ctx.beginPath();
           ctx.arc(caster.body.position.x, caster.body.position.y, radius + 5, 0, Math.PI * 2);
           ctx.stroke();
-        }
-        ctx.restore();
-      } else if (e.kind === "swap" && caster && target) {
-        ctx.save();
-        ctx.strokeStyle = "#c084fc";
-        ctx.shadowColor = "#a855f7";
-        ctx.shadowBlur = 12;
-        ctx.lineWidth = 4;
-        ctx.setLineDash([12, 10]);
-        ctx.lineDashOffset = -now / 20;
-        if (!e.swapped) {
-          const blink = Math.sin(now / 35) > 0 ? 1 : 0.35;
-          ctx.globalAlpha = blink;
-          ctx.beginPath();
-          ctx.moveTo(caster.body.position.x, caster.body.position.y);
-          ctx.lineTo(target.body.position.x, target.body.position.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          for (const m of [caster, target]) {
-            ctx.beginPath();
-            ctx.arc(m.body.position.x, m.body.position.y, radius + 8, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-        } else if (e.swapFrom && e.swapTo) {
-          const k = Math.min(1, (elapsed - 300) / 500);
-          ctx.globalAlpha = 1 - k;
-          ctx.beginPath();
-          ctx.moveTo(e.swapFrom.x, e.swapFrom.y);
-          ctx.lineTo(e.swapTo.x, e.swapTo.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = "#d8b4fe";
-          for (const pt of [e.swapFrom, e.swapTo]) {
-            for (let i = 0; i < 12; i++) {
-              const a = (i / 12) * Math.PI * 2 + e.seed;
-              const r = radius * (0.5 + k * 2.4);
-              ctx.beginPath();
-              ctx.arc(pt.x + Math.cos(a) * r, pt.y + Math.sin(a) * r, 4 * (1 - k) + 1, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
         }
         ctx.restore();
       }
