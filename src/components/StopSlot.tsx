@@ -404,10 +404,9 @@ export function StopSlot({ event }: { event: EventDTO }) {
           }}
         >
           <span
-            className={`max-w-full break-all text-center font-black leading-tight tracking-tight ${
-              dist < 0.5 ? "text-slate-900" : "text-slate-500"
-            }`}
-            style={{ fontSize: `clamp(0.56rem, ${155 / Math.max(4, Array.from(name).length)}cqw, ${dist < 0.5 ? 2 : 1.4}rem)` }}
+            className="game-name slot-label max-w-full break-all"
+            data-focus={dist < 0.5 && r.phase === "stopped"}
+            style={{fontSize: "clamp(9px," + 140/Math.max(4,Array.from(name).length) + "cqw,22px)"}}
           >
             {name}
           </span>

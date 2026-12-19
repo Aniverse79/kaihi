@@ -1,4 +1,4 @@
-.ladder-course { min-width: calc(var(--lanes) * 88px); }
+.ladder-course { min-width: calc(var(--lanes) * 112px); }
 .ladder-screen {
   height: 100%;
   display: flex;
@@ -68,7 +68,7 @@
   zoom: var(--course-zoom);
 }
 .ladder-screen .ladder-marker {
-  max-width: min(84px, calc(98cqw / var(--lanes)));
+  max-width: min(110px, calc(98cqw / var(--lanes)));
   padding-inline: 1px;
 }
 .ladder-screen .ladder-lines {
@@ -82,4 +82,14 @@
   .ladder-screen > header { justify-content: center; padding: 3px; }
   .ladder-screen header button { padding: 5px 9px; }
   .ladder-screen .ladder-options label { max-width: 45%; overflow: hidden; }
+}
+
+.ladder-course { container-type:inline-size; }
+.ladder-lines {
+  transform-origin: 50% 150%;
+  transition: transform .6s ease-out;
+}
+.ladder-lines[data-close=true] { transform:scale(1.45); }
+@media (prefers-reduced-motion:reduce) {
+  .ladder-lines { transition:none; }
 }

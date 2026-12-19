@@ -107,7 +107,7 @@ export function Sprint({event}: {event: EventDTO}) {
   const order = people.map((person,i)=>({person,i,run:runs[i], progress:runs[i]?.distance(Math.max(time,0)) ?? 0}))
     .sort((a,b)=> done ? a.run.finish-b.run.finish : b.progress-a.progress);
   const leader = order[0];
-  const focusLane = busy && leader?.progress >= 0.8 ? leader.i : -1;
+  const focusLane = busy && time > 0 && leader ? leader.i : -1;
   useLayoutEffect(()=>{
     const viewport = lanes.current;
     if (!viewport || focusLane < 0) return;
@@ -156,8 +156,8 @@ export function Sprint({event}: {event: EventDTO}) {
         </div>
         <div ref={lanes} className="sprint-viewport max-h-[56dvh] overflow-x-clip overflow-y-auto">
           <div className="sprint-camera relative" style={{
-            transformOrigin: "right " + (focusLane < 0 ? 50 : (focusLane+0.5)*100/people.length) + "%",
-            transform: focusLane < 0 ? "none" : "scale(var(--race-zoom))"
+            transformOrigin: Math.min(100,(leader?.progress ?? 0)*110)+"% " + (focusLane < 0 ? 50 : (focusLane+0.5)*100/people.length) + "%",
+            transform: focusLane < 0 ? "none" : leader.progress >= 0.8 ? "scale(var(--race-zoom))" : "scale(1.12)"
           }}>
           {people.map((p,i)=>{
             const run=runs[i];
@@ -169,12 +169,12 @@ export function Sprint({event}: {event: EventDTO}) {
               <div className="grid w-9 shrink-0 place-items-center bg-slate-800 font-black text-teal-200">{i+1}</div>
               <div className="sprint-track relative mx-8 flex-1">
                 {run && run.factor!==1 && time<run.at && <span className="absolute top-[70%] -translate-1/2" style={{left:run.distance(run.at)*100+"%"}}>{run.factor>1?"⚡":"🍌"}</span>}
-                <div className="sprint-name" title={name} style={{
+                <div className="game-name sprint-name" data-focus={leading} title={name} style={{
                   left:progress*100+"%", transform:"translateX("+(-100*progress)+"%)",
-                  background:leading ? "#fde047" : colors[i%colors.length],
-                  color:leading ? "#172033" : "white",
-                  fontSize:Array.from(name).length>10 ? "15px" : "clamp(17px,2vw,22px)"
-                }}>{name}</div>
+                  borderColor:colors[i%colors.length],
+                  "--tip":Math.max(10,Math.min(90,progress*100))+"%",
+                  fontSize:Array.from(name).length>8 ? "15px" : "clamp(17px,4cqw,22px)"
+                } as React.CSSProperties}><span className="line-clamp-1">{name}</span></div>
                 <div className="absolute top-[70%] z-10 -translate-1/2" style={{left:progress*100+"%"}}>
                   <Runner color={colors[i%colors.length]} moving={busy && time>0 && progress<1}/>
                   {run && run.kick > 1.6 && time >= 8 && progress < 1 && <span className="absolute top-2 -left-3 animate-pulse">🔥</span>}

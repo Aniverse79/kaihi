@@ -38,8 +38,11 @@ const Disc = memo(function Disc({ players }: { players: Players }) {
         const angle = (i+0.5)*step;
         const name = displayGameName(member.name);
         const label = players.length>72 ? String(i+1) : name;
-        const size = Math.min(32, 1100/players.length, 195/Array.from(label).length);
+        const size = Math.min(22, 840/players.length, 170/Array.from(label).length);
+        const width = Math.max(50,Array.from(label).length*size+14);
+        const height = size*1.4;
         return <g key={member.id} transform={"rotate("+angle+" 300 300)"}>
+          <rect x={300-height/2} y={21} width={height} height={width} rx={height/3} fill="#020617" fillOpacity=".92" stroke={palette[i%palette.length]} strokeWidth="1.5"/>
           <text transform={angle<180?"translate(300 28) rotate(90)":"translate(300 28) rotate(-90)"}
             textAnchor={angle<180?"start":"end"} dominantBaseline="central" fill="white" fontWeight="800" fontSize={size}>{label}</text>
           <g transform={"rotate("+(-step/2)+" 300 300)"}>
@@ -168,7 +171,7 @@ export function NameWheel({event}: {event:EventDTO}) {
         <div className="w-full min-w-0 max-w-3xl space-y-4">
           <div className="rounded-2xl border border-white/15 bg-white/5 p-4 text-center">
             <p className="text-sm font-bold text-amber-200">{busy?t.busy:winner?"🏆 "+t.result:t.players}</p>
-            <p aria-live={busy?"off":"polite"} className="mt-1 break-all text-2xl font-black">{winner?displayGameName(winner.name):busy && disc[index]?displayGameName(disc[index].name):eligible.length}</p>
+            <p aria-live={busy?"off":"polite"} className="game-name mt-1 break-all" data-focus={Boolean(winner)}>{winner?displayGameName(winner.name):busy && disc[index]?displayGameName(disc[index].name):eligible.length}</p>
           </div>
           {!eligible.length && <p>{t.empty}</p>}
           <details>

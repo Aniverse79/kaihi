@@ -196,13 +196,21 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     return { member, i, point, offset:0 };
   });
   // Keep the dot on the path and stack nearby labels while players cross.
+  const front = markers.reduce((best,m)=>m.point.y > best ? m.point.y : best,0);
+  const closeUp = Boolean(active) && front >= 1;
+  useEffect(()=>{
+    if (!closeUp || !lines.current) return;
+    const windowEl = lines.current.closest(".ladder-window");
+    if (windowEl) windowEl.scrollLeft = (windowEl.scrollWidth-windowEl.clientWidth)/2;
+    lines.current.querySelector(".ladder-goal")?.scrollIntoView({block:"nearest",inline:"center"});
+  },[closeUp]);
   const placed: typeof markers = [];
-  for (const marker of markers) {
+  for (const marker of [...markers].sort((a,b)=>b.point.y-a.point.y)) {
     const nearby = placed.filter(other => Math.abs(other.point.lane - marker.point.lane) < 1);
     for (let step=0; step<=nearby.length*2; step++) {
-      const offset = (step%2 ? -1 : 1) * Math.ceil(step/2) * 34;
+      const offset = (step%2 ? -1 : 1) * Math.ceil(step/2) * 40;
       const clear = nearby.every(other =>
-        Math.abs((marker.point.y-other.point.y)*trackHeight + offset-other.offset) >= 33
+        Math.abs((marker.point.y-other.point.y)*trackHeight + offset-other.offset) >= 39
       );
       if (clear) {
         marker.offset = offset;
@@ -255,18 +263,18 @@ export function LadderDraw({ event }: { event: EventDTO }) {
               <div className="ladder-names grid items-end" style={{ gridTemplateColumns: "repeat(" + members.length + ", minmax(0,1fr))" }}>
                 {members.map((m,i) => <button type="button" key={m.id} aria-pressed={follow===i} onClick={()=>setFollow(follow===i ? null : i)} className="break-all rounded-lg px-1 py-1 text-center text-xs font-bold hover:bg-sky-100 aria-pressed:bg-amber-200" style={{ color: colors[i % colors.length] }}>{memberLabel(m)}</button>)}
               </div>
-              <div ref={lines} className="ladder-lines relative mt-8 mb-[15rem] h-[416px]">
+              <div ref={lines} data-close={closeUp} className="ladder-lines relative mt-8 mb-[15rem] h-[416px]">
                 <svg aria-hidden className="absolute top-full h-1/2 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                   {members.map((m,i)=><line key={m.id} x1={x(i)} y1="0" x2="50" y2="50" stroke={colors[i%colors.length]} strokeOpacity=".55" strokeWidth="4" vectorEffect="non-scaling-stroke"/>)}
                   <path d="M50 50 V100" stroke="#4f46e5" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
                 </svg>
-                <div className="absolute left-1/2 top-[150%] h-3 w-32 -translate-1/2 rounded-sm" style={{background:"repeating-conic-gradient(#0f172a 0 25%,white 0 50%) 0 0/12px 12px"}}/>
+                <div className="ladder-goal absolute left-1/2 top-[150%] h-3 w-32 -translate-1/2 rounded-sm" style={{background:"repeating-conic-gradient(#0f172a 0 25%,white 0 50%) 0 0/12px 12px"}}/>
                 {members.map((m,i) => <div key={m.id} className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full opacity-50" style={{ background:colors[i%colors.length], left: x(i) + "%" }} />)}
                 {board?.rungs.filter(r => !r.bomb || time >= board.bombTime).map(r => <div key={r.y+"-"+r.lane} className={"absolute h-1 -translate-y-1/2 rounded-full " + (r.bomb ? "bg-amber-500 shadow-[0_0_10px_#f59e0b]" : "bg-slate-400")} style={{ top: r.y * 100 + "%", left: x(r.lane) + "%", width: 100 / members.length + "%" }} />)}
                 {board?.swap && time >= board.swapTime && <div className="absolute h-0 border-t-2 border-dashed border-fuchsia-500" style={{ top: swapAt * 100 + "%", left: x(board.swap[0]) + "%", width: 100 / members.length + "%" }} />}
                 {markers.map(({member,i,point,offset}) => {
                   const won = board && time >= board.first && board.ranks[board.finish[i]] === 0;
-                  const highlight = won || follow === i;
+                  const highlight = won || follow === i || (closeUp && point.y === front);
                   const name = memberLabel(member);
                   const color = colors[i % colors.length];
                   return (
@@ -281,9 +289,10 @@ export function LadderDraw({ event }: { event: EventDTO }) {
                       </>}
                       <button type="button" title={name} aria-pressed={follow===i}
                         onClick={()=>setFollow(follow===i ? null : i)}
-                        className="ladder-marker absolute w-max max-w-[84px] -translate-1/2 rounded-xl border-2 border-white px-1.5 py-1 text-center font-black text-white shadow-md"
-                        style={{top:offset, background:color, fontSize:Array.from(name).length>5 ? 10 : 12,
-                          boxShadow:highlight ? "0 0 0 3px #facc15,0 0 16px #f59e0b" : undefined}}>
+                        className="game-name ladder-marker w-max max-w-[110px] -translate-1/2"
+                        data-focus={highlight}
+                        style={{top:offset, borderColor:color,
+                          fontSize:"clamp(11px, min(" + 85 / Math.max(3,Array.from(name).length) + "px, " + 26 / members.length + "cqw), 22px)"}}>
                         <span className="line-clamp-2 break-all leading-tight">{name}</span>
                       </button>
                     </div>

@@ -15,18 +15,7 @@
   z-index:12;
   width:max-content;
   max-width:min(100%, 52cqw);
-  border:2px solid white;
-  border-radius:12px;
-  padding:2px 8px;
-  font-weight:900;
-  line-height:1.1;
-  text-align:center;
-  box-shadow:0 2px 5px #43140733;
-  overflow:hidden;
-  display:-webkit-box;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:2;
-  overflow-wrap:anywhere;
+  white-space:nowrap;
 }
 @media (max-width:600px) {
   .sprint-viewport { --race-zoom:1.25; }

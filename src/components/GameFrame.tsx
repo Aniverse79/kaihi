@@ -1,5 +1,6 @@
 "use client";
 
+import "./gameNames.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Settings, Play, Zap, Maximize, Minimize, Minus, Plus, Gamepad2 } from "lucide-react";
 import { useI18n } from "./I18nProvider";

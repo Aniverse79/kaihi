@@ -1,0 +1,30 @@
+.game-name {
+  --pill: rgb(2 6 23 / .92);
+  position: relative;
+  display: inline-block;
+  padding: 2px 10px;
+  font: 800 22px/1.15 Inter, "Hiragino Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color: white;
+  background: var(--pill);
+  border: 2px solid #818cf8;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 2px 8px #0009;
+}
+.game-name[data-focus=true] {
+  --pill: #facc15;
+  color: #0f172a;
+  border-color: #fef08a !important;
+}
+.game-name::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--tip,50%);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top: 7px solid var(--pill);
+}
+.game-name.sprint-name, .game-name.ladder-marker { position:absolute; }
+.game-name.ladder-marker { padding: 2px 4px; }
+.game-name.slot-label { padding: 2px min(6cqw,10px); }
