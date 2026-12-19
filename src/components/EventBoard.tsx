@@ -489,36 +489,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     },
   ];
 
-  // Small floating ▲ / ▼ controls displayed on cards when Organizer Mode is active
-  const renderReorderControls = (key: EventSectionKey) => {
-    if (!event.isOrganizer) return null;
-    const idx = sectionOrder.indexOf(key);
-    return (
-      <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50/90 p-0.5">
-        <button
-          type="button"
-          disabled={savingOption || idx <= 0}
-          onClick={() => handleMoveSection(key, -1)}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-indigo-600 disabled:opacity-30"
-          title={t.moveUp}
-          aria-label={t.moveUp}
-        >
-          <ArrowUp className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          disabled={savingOption || idx >= sectionOrder.length - 1}
-          onClick={() => handleMoveSection(key, 1)}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-indigo-600 disabled:opacity-30"
-          title={t.moveDown}
-          aria-label={t.moveDown}
-        >
-          <ArrowDown className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    );
-  };
-
   // Render each reorderable section cleanly
   const renderSection = (key: EventSectionKey): React.ReactNode => {
     if (key === "register") {
@@ -543,7 +513,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   {formatMoney(event.defaultAmount, event.currency)}
                 </span>
               )}
-              {renderReorderControls("register")}
             </div>
           </div>
 
@@ -701,7 +670,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
               <Wallet className="h-4 w-4 text-indigo-600" />
               {t.paymentInfoCardTitle}
             </h2>
-            {renderReorderControls("payment")}
           </div>
 
           <div className="space-y-2.5">
@@ -827,7 +795,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                 {t.attended} {event.members.filter(m => m.attended).length} / {event.members.length}
               </span>
             )}
-            {renderReorderControls("members")}
           </div>
           {event.collectGender && event.isOrganizer && (
             <div className="mb-3 flex flex-wrap gap-2 text-xs font-medium text-slate-700">
@@ -1162,7 +1129,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   {t.collectedOfTotal}
                 </p>
               </div>
-              {renderReorderControls("progress")}
             </div>
           </div>
 
@@ -1322,7 +1288,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   )}
                 </button>
               )}
-              {renderReorderControls("line")}
             </div>
           </div>
         </section>
@@ -1334,7 +1299,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
         <section key="game" className={`rounded-3xl border border-indigo-100 p-5 shadow-xs sm:p-6 ${cardSurface}`}>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold">{t.sectionNames.game}</h2>
-            {renderReorderControls("game")}
           </div>
           <EventTools id={event.id} admin={event.isOrganizer} />
         </section>
@@ -1348,6 +1312,63 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
     <>
       <EventBackdrop theme={event.theme} />
       <div className="relative z-10 space-y-4">
+        {event.isOrganizer && (
+          <>
+            <h1 className="break-words px-1 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">{event.title}</h1>
+            {renderSection("game")}
+          </>
+        )}
+        {/* Newly Created Share Banner */}
+        {showCreatedBanner && (
+          <div className="relative rounded-3xl border border-indigo-200 bg-indigo-600 p-4 text-white shadow-md shadow-indigo-600/20 sm:p-5">
+            <button
+              type="button"
+              onClick={() => setShowCreatedBanner(false)}
+              className="absolute right-3.5 top-3.5 rounded-full p-1 text-indigo-200 hover:bg-white/15 hover:text-white"
+              aria-label={t.close}
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2 text-indigo-100">
+              <Sparkles className="h-4 w-4" />
+              <span className="text-xs font-bold uppercase tracking-wider">
+                URL Ready
+              </span>
+            </div>
+            <h2 className="mt-1 text-base font-bold sm:text-lg">
+              {t.shareBannerTitle}
+            </h2>
+            <p className="mt-0.5 text-xs text-indigo-100">{t.shareBannerDesc}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copyText("banner-link", shareUrl)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-50"
+              >
+                {copiedKey === "banner-link" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    {t.copied}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    {t.copyLink}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/80 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-indigo-500"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {t.share}
+              </button>
+            </div>
+          </div>
+        )}
+
         {event.isOrganizer && (
         <section
           id="organizer-panel"
@@ -1378,6 +1399,7 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
 
               {/* Organizer Action Buttons */}
               <div className="flex flex-wrap items-center gap-2">
+                <EventQrCode url={shareUrl} title={event.title} />
                 <button
                   type="button"
                   onClick={() => copyText("link", shareUrl)}
@@ -1712,61 +1734,16 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   </button>
                 </div>
               </div>
+              <div className="space-y-4 border-t border-slate-200 pt-5">
+                {sectionOrder.filter(key => key === "members" || key === "progress").map(renderSection)}
+                {renderSection("register")}
+                {renderSection("payment")}
+                {renderSection("line")}
+              </div>
             </div>
         </section>
         )}
-        {/* Newly Created Share Banner */}
-        {showCreatedBanner && (
-          <div className="relative rounded-3xl border border-indigo-200 bg-indigo-600 p-4 text-white shadow-md shadow-indigo-600/20 sm:p-5">
-            <button
-              type="button"
-              onClick={() => setShowCreatedBanner(false)}
-              className="absolute right-3.5 top-3.5 rounded-full p-1 text-indigo-200 hover:bg-white/15 hover:text-white"
-              aria-label={t.close}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2 text-indigo-100">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                URL Ready
-              </span>
-            </div>
-            <h2 className="mt-1 text-base font-bold sm:text-lg">
-              {t.shareBannerTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-indigo-100">{t.shareBannerDesc}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => copyText("banner-link", shareUrl)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-50"
-              >
-                {copiedKey === "banner-link" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    {t.copied}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    {t.copyLink}
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/80 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-indigo-500"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                {t.share}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Illustrated Event Invitation Header Card (Inspired by User Mockup) */}
+        {!event.isOrganizer && (
         <section
           className={`overflow-hidden rounded-3xl border border-amber-200/70 shadow-sm ${cardSurface}`}
         >
@@ -1785,14 +1762,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
             <div className="flex min-w-0 flex-1 flex-col justify-center p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  {event.isOrganizer && (
-                    <div className="mb-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        {t.organizerModeActive}
-                      </span>
-                    </div>
-                  )}
 
                   <h1 className="break-words text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
                     {event.title}
@@ -1914,12 +1883,6 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                   {copiedKey === "link" ? <Check /> : <Share2 />}
                   {copiedKey === "link" ? t.copied : t.share}
                 </button>
-                {event.isOrganizer ? (
-                  <a href="#organizer-panel" className={menuClass}>
-                    <ShieldCheck />
-                    {t.organizerModeActive}
-                  </a>
-                ) : (
                   <button
                     type="button"
                     className={menuClass}
@@ -1928,14 +1891,12 @@ export function EventBoard({ initialEvent }: { initialEvent: EventDTO }) {
                     <Lock />
                     {t.organizerMode}
                   </button>
-                )}
               </div>
             </div>
           </div>
         </section>
-
-        {/* Dynamic Reorderable Sections */}
-        {sectionOrder.map((secKey) => renderSection(secKey))}
+        )}
+        {!event.isOrganizer && sectionOrder.map(renderSection)}
 
         {!event.isOrganizer && (
         <section
