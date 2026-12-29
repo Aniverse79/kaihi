@@ -126,7 +126,7 @@ export function Sprint({event}: {event: EventDTO}) {
     setRunAmount(Math.min(amount,eligible.length));
     setRuns(eligible.map(()=>makeRun(skills,comeback)));
   }
-  return <GameFrame id={event.id} current="race" busy={busy} speed={speed} setSpeed={setSpeed}
+  return <GameFrame muted={muted} setMuted={setMuted} history={shared} id={event.id} current="race" busy={busy} speed={speed} setSpeed={setSpeed}
     controls={{skills,setSkills,count:eligible.length,start,disabled:!shared.ready,settings:<>
       <WinnerSettings history={shared}/>
       <div className="space-y-4">
@@ -146,12 +146,13 @@ export function Sprint({event}: {event: EventDTO}) {
       </div>
     </header>
     {!people.length ? <p>{t[6]}</p> : <>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 shadow-sm">
+      <div className="race-clock flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 shadow-sm">
         <strong className="tabular-nums">{time<0?Math.ceil(-time): time.toFixed(2)+" s"}</strong>
 
       </div>
-      <div className="overflow-hidden rounded-2xl bg-slate-900 shadow-lg">
-        <div className="flex gap-3 overflow-x-auto p-3 text-sm font-bold text-white">
+      <div className="race-arena overflow-hidden rounded-2xl bg-slate-900 shadow-lg">
+        <div className="race-leaders flex gap-3 overflow-x-auto p-3 text-sm font-bold text-white">
+          {time<0 && <strong className="text-amber-300">{Math.ceil(-time)}</strong>}
           {time>0 ? order.slice(0,3).map(({person},i)=><span key={person.id}>{["🥇","🥈","🥉"][i]} {displayGameName(person.name)}</span>) : <span>🏁 {people.length} {skills && " · ⚡ ×1.95 · 🍌 ×0.12"}</span>}
         </div>
         <div ref={lanes} className="sprint-viewport max-h-[56dvh] overflow-x-clip overflow-y-auto">
@@ -189,7 +190,7 @@ export function Sprint({event}: {event: EventDTO}) {
       {done && <div className="space-y-3 rounded-3xl bg-white p-4 shadow-md">
         <h2 className="text-lg font-black">🏆 {t[7]}</h2>
         <ol className="max-h-60 overflow-auto">{order.map(({person,run},i)=><li key={person.id} className={"flex justify-between rounded-lg p-2 tabular-nums "+(i<runAmount?"bg-amber-100 font-bold":"")}><span>{i+1}. {displayGameName(person.name)}</span><span>{run.finish.toFixed(3)} s</span></li>)}</ol>
-        <WinnerPopup event={event} game="race" replay={eligible.length ? start : undefined} standings={order.map(row=>row.person.name)} winners={winners}/>
+        <WinnerPopup history={shared} event={event} game="race" replay={eligible.length ? start : undefined} standings={order.map(row=>row.person.name)} winners={winners}/>
       </div>}
     </>}
   </GameFrame>;

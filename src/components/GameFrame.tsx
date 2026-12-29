@@ -1,6 +1,9 @@
 "use client";
 
+import { WinnerToggle, type ExclusionState } from "./WinnerSettings";
 import "./gameNames.css";
+import "./gameLandscape.css";
+import { rouletteAudio } from "@/lib/rouletteAudio";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Settings, Play, Zap, Maximize, Minimize, Minus, Plus, Gamepad2 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
@@ -28,7 +31,9 @@ export function GameSwitch({id,current,busy}: Props) {
   </label>;
 }
 
-export function GameFrame({children, speed, setSpeed, controls, ...props}: Props & {
+export function GameFrame({muted,setMuted,history, children, speed, setSpeed, controls, ...props}: Props & {
+  muted:boolean; setMuted:(value:boolean)=>void;
+  history: ExclusionState;
   controls: {
     settings: ReactNode; count: number; start: ()=>void; disabled?: boolean;
     skills:boolean; setSkills:(on:boolean)=>void;
@@ -72,11 +77,17 @@ export function GameFrame({children, speed, setSpeed, controls, ...props}: Props
     try { await root.current!.requestFullscreen(); }
     catch { setFull(true); }
   }
+  useEffect(()=>{
+    const viewport=root.current?.querySelector(".game-board");
+    if(full && viewport) viewport.scrollTo(0,0);
+  },[full,props.busy]);
   const fitLadder = full && props.current === "ladder";
   const control = "rounded-lg bg-slate-100 px-2 py-2 text-xs font-bold hover:bg-indigo-100 disabled:opacity-40";
-  return <div ref={root} className={full ? "fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden bg-slate-100 p-2" : "relative left-1/2 w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2"}>
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-sm">
+  return <div ref={root} data-busy={props.busy} className={full ? "game-wide fixed inset-0 z-[9999] flex h-dvh w-screen flex-col overflow-hidden bg-slate-100 p-2" : "relative left-1/2 w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2"}>
+    <div className="game-tools mb-2 flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-sm">
       <GameSwitch {...props}/>
+      <button className="wide-mute rounded-lg bg-slate-700 text-xs font-bold" aria-pressed={!muted} onClick={()=>{rouletteAudio.setEnabled(muted);setMuted(!muted)}}>{muted?"🔇 OFF":"🔊 ON"}</button>
+      <WinnerToggle history={history} disabled={props.busy}/>
 
       <div className="flex items-center gap-1">
         <button aria-label="−" className={control} disabled={zoom<=75} onClick={()=>setZoom(zoom-25)}><Minus size={16}/></button>
@@ -95,13 +106,13 @@ export function GameFrame({children, speed, setSpeed, controls, ...props}: Props
       </select></label>
       {controls.settings}
     </dialog>
-    <div className={full?"min-h-0 flex-1 overflow-auto":"overflow-auto"}>
+    <div className={full?"game-board min-h-0 flex-1 overflow-auto":"overflow-auto"}>
       <div className={fitLadder ? "ladder-screen" : "mx-auto space-y-3 pb-3"}
         style={fitLadder ? {"--course-zoom":zoom/100} as React.CSSProperties : {zoom:zoom/100, width:Math.max(100,zoom)+"%"}}>
         {children}
       </div>
     </div>
-    <div className="sticky bottom-0 z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 rounded-2xl bg-slate-950/95 p-2 text-xs font-bold text-white shadow-lg backdrop-blur sm:text-sm">
+    <div className="game-controls sticky bottom-0 z-30 mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 rounded-2xl bg-slate-950/95 p-2 text-xs font-bold text-white shadow-lg backdrop-blur sm:text-sm">
       <button type="button" disabled={props.busy} onClick={()=>dialog.current?.showModal()} className="flex items-center gap-1.5 rounded-2xl border border-white/20 px-3 py-3 disabled:opacity-50"><Settings size={16}/>{ui[0]}</button>
       <div className="flex rounded-2xl border border-white/20 p-1">
         {[false,true].map(on=><button type="button" key={String(on)} disabled={props.busy} aria-pressed={controls.skills===on} onClick={()=>controls.setSkills(on)}

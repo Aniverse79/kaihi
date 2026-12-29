@@ -57,6 +57,25 @@ export function useWinners(event:EventDTO) {
   return {ready,winners,eligible,exclude,toggle,save,handoff,omitted,setOmitted,includeOnce:()=>setHandoff(true)};
 }
 
+export type ExclusionState = Pick<ReturnType<typeof useWinners>, "exclude" | "toggle" | "ready">;
+
+export function WinnerToggle({history,disabled=false}:{history:ExclusionState; disabled?:boolean}) {
+  const {locale}=useI18n();
+  const label={ko:"당첨자 제외",ja:"当選者除外",en:"Exclude winners"}[locale];
+  return (
+    <button type="button" role="switch" aria-checked={history.exclude} aria-label={label}
+      disabled={disabled || !history.ready} onClick={()=>history.toggle(!history.exclude)}
+      className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-900 disabled:opacity-60">
+      {label}
+      <span className={"flex w-14 items-center justify-between rounded-full p-1 text-[11px] leading-none text-white "+
+        (history.exclude ? "bg-indigo-600 pl-2" : "flex-row-reverse bg-slate-600 pr-2")}>
+        {history.exclude ? "ON" : "OFF"}
+        <span className="size-4 rounded-full bg-white shadow-sm"/>
+      </span>
+    </button>
+  );
+}
+
 export function WinnerSettings({history,onReset,disabled=false}:{
   history:ReturnType<typeof useWinners>; onReset?:()=>void; disabled?:boolean
 }) {

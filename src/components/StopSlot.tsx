@@ -422,7 +422,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
           </div>
         )}
         <div
-          className={`relative overflow-hidden rounded-2xl border-4 bg-white shadow-inner transition-colors ${
+          className={`slot-reel relative overflow-hidden rounded-2xl border-4 bg-white shadow-inner transition-colors ${
             stopped
               ? opts?.revive
                 ? "border-fuchsia-400 bg-fuchsia-50"
@@ -448,7 +448,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
   const stoppedCount = reels.filter((r) => r.phase !== "spinning").length;
 
   return (
-    <GameFrame id={event.id} current="slot" busy={isRunning} speed={speed} setSpeed={setSpeed}
+    <GameFrame muted={muted} setMuted={setMuted} history={shared} id={event.id} current="slot" busy={isRunning} speed={speed} setSpeed={setSpeed}
       controls={{skills:skillMode,setSkills:setSkillMode,count:pool.length,start:startGame,disabled:!shared.ready || !canStart,settings:<>
         <WinnerSettings history={shared}/>
               <label className="flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-800">
@@ -542,7 +542,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
 
 </div>
       </>}}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md">
+      <div className="slot-title flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md">
         <div>
           <Link
             href={`/e/${event.id}`}
@@ -566,13 +566,13 @@ export function StopSlot({ event }: { event: EventDTO }) {
         </div>
       </div>
 
-      <p className="px-2 text-xs text-slate-500">
+      <p className="slot-help px-2 text-xs text-slate-500">
         {isRunning ? st.lockedHint : skillMode ? st.descAbility : st.descSimple}
       </p>
 
       {!canStart && phase==="setup" && <p className="text-sm text-amber-800">{st.notEnough}</p>}
       {/* Slot machine */}
-      <div className="relative overflow-hidden rounded-3xl border border-violet-500 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-4 shadow-xl sm:p-6">
+      <div className="slot-machine relative overflow-hidden rounded-3xl border border-violet-500 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-4 shadow-xl sm:p-6">
         {reachOn && phase === "playing" && (
           <>
             <div className="pointer-events-none absolute inset-0 animate-pulse bg-rose-600/20" />
@@ -585,14 +585,14 @@ export function StopSlot({ event }: { event: EventDTO }) {
         )}
 
         {phase === "setup" ? (
-          <div className="py-10 text-center text-slate-300">
+          <div className="slot-intro py-10 text-center text-slate-300">
             <div className="mb-4 flex justify-center gap-2">{["★","◆","★"].map((symbol,i)=><span key={i} className="grid h-20 w-16 place-items-center rounded-2xl border-4 border-amber-300 bg-white text-3xl text-rose-600 shadow-lg">{symbol}</span>)}</div>
             <p className="mt-2 text-sm font-semibold">
               {pool.length} {st.unit} / {reelCount} {st.unit}
             </p>
           </div>
         ) : (
-          <div className="pt-4">
+          <div className="slot-stage pt-4">
             <div className={`flex gap-2 sm:gap-3 ${reachOn ? "slot-shake" : ""}`}>
               {reels.map((r, i) =>
                 renderReel(i === replacement.current && reviveRef.current ? reviveRef.current : r, `reel-${i}`, {
@@ -606,7 +606,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
         )}
 
         {phase === "playing" && (
-          <div className="mt-5 flex flex-col items-center gap-2">
+          <div className="slot-stop mt-5 flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={pressStop}
@@ -659,7 +659,7 @@ export function StopSlot({ event }: { event: EventDTO }) {
               <RotateCcw className="h-4 w-4" />
               {st.again}
             </button>
-            <WinnerPopup event={event} game="slot" replay={resetToSetup} winners={results.map(row => namesById.get(row.name) ?? row.name)} />
+            <WinnerPopup history={shared} event={event} game="slot" replay={resetToSetup} winners={results.map(row => namesById.get(row.name) ?? row.name)} />
           </div>
         </div>
       )}

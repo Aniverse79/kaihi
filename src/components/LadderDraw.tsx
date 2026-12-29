@@ -207,10 +207,13 @@ export function LadderDraw({ event }: { event: EventDTO }) {
   const placed: typeof markers = [];
   for (const marker of [...markers].sort((a,b)=>b.point.y-a.point.y)) {
     const nearby = placed.filter(other => Math.abs(other.point.lane - marker.point.lane) < 1);
-    for (let step=0; step<=nearby.length*2; step++) {
-      const offset = (step%2 ? -1 : 1) * Math.ceil(step/2) * 40;
+    const spacing = Math.max(24, Math.min(40, trackHeight / 6));
+    for (let step=0; step<=nearby.length*2+2; step++) {
+      const offset = (step%2 ? -1 : 1) * Math.ceil(step/2) * spacing;
+      const labelY = marker.point.y * trackHeight + offset;
+      if (labelY < 0 || labelY > trackHeight * 1.5) continue;
       const clear = nearby.every(other =>
-        Math.abs((marker.point.y-other.point.y)*trackHeight + offset-other.offset) >= 39
+        Math.abs((marker.point.y-other.point.y)*trackHeight + offset-other.offset) >= spacing-1
       );
       if (clear) {
         marker.offset = offset;
@@ -223,7 +226,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
     : board?.swap && time >= board.swapTime && time < board.swapTime + 0.19 ? t.swap : "";
 
   return (
-    <GameFrame id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}
+    <GameFrame muted={muted} setMuted={setMuted} history={shared} id={event.id} current="ladder" busy={Boolean(active)} speed={speed} setSpeed={setSpeed}
       controls={{skills,setSkills,count:members.length,disabled:!shared.ready || Boolean(rounds[group]),start,
         settings:<><WinnerSettings history={shared}/>
                     <label className="flex items-center gap-2 text-sm font-bold text-indigo-800">
@@ -310,7 +313,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
       )}
 
       {!active && !complete && Object.keys(rounds).length > 0 && (
-        <WinnerPopup key={Object.keys(rounds).length} event={event} game="ladder" nextGroup
+        <WinnerPopup history={shared} key={Object.keys(rounds).length} event={event} game="ladder" nextGroup
           winners={ranking.filter(row=>row.rank===0 && groups[lastGroup].includes(row.member)).map(row=>row.member.name)}
           standings={ranking.filter(row=>groups[lastGroup].includes(row.member)).map(row=>row.member.name)}
           replay={()=>{setFollow(null);setGroup(nextGroup);}}/>
@@ -320,7 +323,7 @@ export function LadderDraw({ event }: { event: EventDTO }) {
           <label className="flex items-center gap-2 text-sm font-bold">{t.count}
             <input type="number" min={1} max={ranking.length} value={count} onChange={e => setAdvance(Math.max(1, Math.min(ranking.length, Number(e.target.value))))} className="w-20 rounded-lg border px-2 py-1" />
           </label>
-          <WinnerPopup event={event} game="ladder" replay={()=>{setFrozen(null);setRounds({});setGroup(0);setFollow(null);setAdvance(null);}} winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
+          <WinnerPopup history={shared} event={event} game="ladder" replay={()=>{setFrozen(null);setRounds({});setGroup(0);setFollow(null);setAdvance(null);}} winners={ranking.filter(row => row.rank === 0).map(row => row.member.name)} advancing={ranking.slice(0,count).map(row => row.member.name)} />
           <button type="button" onClick={() => { setFrozen(null);setRounds({}); setGroup(0); setAdvance(null); }} className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-bold">{t.again}</button>
         </footer>
       ) : members.length > 0 && <p className="text-sm text-slate-600">{t.pending}</p>}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ComponentProps } from "react";
 import { Crown, X } from "lucide-react";
+import { WinnerToggle, type ExclusionState } from "./WinnerSettings";
 import { GameResultActions } from "./GameResultActions";
 import { useI18n } from "./I18nProvider";
 import { displayGameName } from "@/lib/gameNames";
@@ -43,12 +44,13 @@ export function Fireworks() {
 }
 
 type Props = ComponentProps<typeof GameResultActions> & {
+  history: ExclusionState;
   standings?: string[];
   replay?: ()=>void;
   nextGroup?: boolean;
 };
 
-export function WinnerPopup({standings, replay, nextGroup, ...actions}:Props) {
+export function WinnerPopup({history, standings, replay, nextGroup, ...actions}:Props) {
   const {locale} = useI18n();
   const t = words[locale];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -63,7 +65,7 @@ export function WinnerPopup({standings, replay, nextGroup, ...actions}:Props) {
     <dialog ref={dialog} aria-label={t[0]} className="fixed inset-0 m-auto max-h-none h-dvh w-screen max-w-none overflow-hidden bg-transparent p-0 backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm">
       <Fireworks/>
       <div className="grid h-full place-items-center p-3">
-        <section className="relative max-h-[92dvh] w-full min-w-0 max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-amber-200 bg-white p-4 text-center text-slate-900 shadow-2xl sm:p-6">
+        <section className="winner-sheet relative max-h-[92dvh] w-full min-w-0 max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-amber-200 bg-white p-4 text-center text-slate-900 shadow-2xl sm:p-6">
           <button type="button" aria-label={t[2]} onClick={()=>dialog.current?.close()} className="absolute right-3 top-3 rounded-full bg-slate-100 p-2"><X size={18}/></button>
           <Crown className="mx-auto rounded-2xl bg-amber-100 p-3 text-amber-600" size={56}/>
           <h2 className="mt-3 text-sm font-black text-indigo-600">{t[0]}</h2>
@@ -74,6 +76,7 @@ export function WinnerPopup({standings, replay, nextGroup, ...actions}:Props) {
             <h3 className="mb-2 text-xs font-bold text-slate-500">{t[5]}</h3>
             <ol className="max-h-36 overflow-auto">{standings.map((name,i)=><li key={i} className={"mb-1 break-all rounded-lg px-3 py-1.5 "+(i<featured.length?"bg-lime-100 font-bold text-green-900":"bg-white")}>{i+1}. {displayGameName(name)} {i<featured.length && "🏆"}</li>)}</ol>
           </div>}
+          <div className="mt-3"><WinnerToggle history={history}/></div>
           <GameResultActions {...actions}/>
           <div className="mt-4 flex gap-2">
             <button type="button" className="flex-1 rounded-xl border py-3 font-bold" onClick={()=>dialog.current?.close()}>{t[2]}</button>

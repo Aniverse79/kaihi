@@ -3,6 +3,7 @@
 import { useWinners, WinnerSettings } from "./WinnerSettings";
 
 import { Fireworks } from "./WinnerPopup";
+import { WinnerToggle } from "./WinnerSettings";
 import { GameSwitch } from "./GameFrame";
 import { GameResultActions } from "./GameResultActions";
 
@@ -1813,7 +1814,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
   );
 
   return (
-    <div className="relative left-1/2 w-[calc(100vw-1rem)] max-w-[1440px] -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4">
+    <div className={isCssFullscreen ? "w-full" : "relative left-1/2 w-[calc(100vw-1rem)] max-w-[1440px] -translate-x-1/2 space-y-4 px-1 sm:w-[calc(100vw-2rem)] sm:px-4"}>
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-100 bg-gradient-to-r from-white to-indigo-50 px-4 py-4 shadow-md sm:px-5">
         <div className="min-w-0">
@@ -1836,6 +1837,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <WinnerToggle history={shared} disabled={isRunning}/>
           <GameSwitch current={all ? "roulette?mode=all" : "roulette"} id={event.id} busy={isRunning}/>
           <button
             type="button"
@@ -1885,16 +1887,16 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         ref={arenaRef}
         className={`overflow-hidden bg-slate-950 shadow-xl ${
           isCssFullscreen
-            ? "fixed inset-0 z-50 h-[100dvh] w-[100vw] rounded-none border-none"
+            ? "marble-wide fixed inset-0 z-[9999] h-[100dvh] w-[100vw] rounded-none border-none"
             : isFullscreen
-            ? "relative h-screen w-screen rounded-none border-none"
+            ? "marble-wide relative h-dvh w-screen rounded-none border-none"
             : "relative h-[72vh] min-h-[500px] max-h-[820px] rounded-3xl border border-slate-800"
         }`}
       >
-        <canvas ref={canvasRef} className="block h-full w-full" />
+        <div className="marble-board h-full w-full"><canvas ref={canvasRef} className="block h-full w-full" /></div>
 
         {/* Top-Left Live Status + Progress Overlay */}
-        <div className="pointer-events-none absolute left-6 top-3.5 z-10 flex flex-wrap items-center gap-2">
+        <div className="marble-status pointer-events-none absolute left-6 top-3.5 z-10 flex flex-wrap items-center gap-2">
           <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3.5 py-1.5 text-xs font-bold text-white ring-1 ring-white/15 backdrop-blur-sm sm:text-sm">
             <Sparkles className="h-4 w-4 text-amber-400" />
             {rt.maps[mapId].name}
@@ -1924,8 +1926,8 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
 
         {/* Top-Right Live Leaderboard Overlay (Bigger, readable on TV/Laptop) */}
         {leaderboard.length > 0 && (
-          <div className="absolute right-3.5 top-3.5 z-10 w-48 rounded-2xl bg-slate-900/80 p-3 text-white ring-1 ring-white/15 backdrop-blur-md sm:w-60">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-300">
+          <div className="marble-ranking absolute right-3.5 top-3.5 z-10 w-48 rounded-2xl bg-slate-900/80 p-3 text-white ring-1 ring-white/15 backdrop-blur-md sm:w-60">
+            <div className="marble-ranking-heading mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-300">
               <span>{rt.leaderboardTitle}</span>
               <span className="tabular-nums text-indigo-300">
                 {leaderboard.length}
@@ -1964,7 +1966,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                         {rt.finishedTag}
                       </span>
                     ) : isTarget ? (
-                      <span className="shrink-0 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                      <span className="marble-target-tag shrink-0 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
                         {rt.targetRankTag}
                       </span>
                     ) : null}
@@ -1985,7 +1987,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         )}
 
         {/* Bottom Floating Action Bar inside Arena */}
-        <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+        <div className="marble-controls absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
           {!isRunning && (
             <button
               type="button"
@@ -2092,7 +2094,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
         {showWinnerModal && winner && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
             <Fireworks/>
-            <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-3xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl">
+            <div className="winner-sheet max-h-[92%] w-full max-w-lg overflow-y-auto rounded-3xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-inner">
                 <Crown className="h-8 w-8" />
               </div>
@@ -2151,6 +2153,7 @@ export function MarbleRoulette({ event, all = false }: { event: EventDTO; all?: 
                 </div>
               </div>
 
+              <div className="mt-3"><WinnerToggle history={shared}/></div>
               <GameResultActions event={event} game={all ? "all" : "roulette"} winners={allWinners.map(row => row.name)} />
               <div className="mt-5 flex gap-2">
                 <button
